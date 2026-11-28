@@ -21,7 +21,13 @@ Environment:
     REPO        - `owner/name` of the PR's repo (set by the action)
     PR_NUMBER   - PR number (set by the action)
     GH_TOKEN / GITHUB_TOKEN - used implicitly by `gh api`
-    cosign must be on PATH (sigstore/cosign-installer in pr-reviewer.yaml).
+    GITHUB_WORKSPACE - used to find cosign (see find_cosign)
+
+pr-reviewer-action v3 runs providers with an allowlisted environment drawn
+from its stage env, which has no PATH: a binary added via GITHUB_PATH (as
+sigstore/cosign-installer does) is invisible here, and Python falls back to
+/bin:/usr/bin. pr-reviewer.yaml therefore installs cosign to
+$GITHUB_WORKSPACE/../.pr-review-bin, and find_cosign() looks there after PATH.
 
 Dependency-free on purpose (the ARC runner image has no PyYAML): OCIRepository
 manifests here are plain block-style YAML, parsed by the small subset parser
@@ -56,6 +62,25 @@ _UNSIGNED_MARKERS = (
     "no matching attestations",
     "no matching certificateidentity",
 )
+
+# Must match the cosign-installer `install-dir` in pr-reviewer.yaml.
+COSIGN_INSTALL_DIR = os.path.join(os.pardir, ".pr-review-bin")
+
+# The action hands providers no PATH; give `gh` and friends the usual
+# locations rather than Python's bare /bin:/usr/bin default.
+os.environ.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
+
+
+def find_cosign() -> str | None:
+    found = shutil.which("cosign")
+    if found:
+        return found
+    workspace = os.environ.get("GITHUB_WORKSPACE", "").strip()
+    if workspace:
+        candidate = os.path.normpath(os.path.join(workspace, COSIGN_INSTALL_DIR, "cosign"))
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
 
 
 # --- gh helpers ----------------------------------------------------------------
@@ -321,7 +346,7 @@ def collect_targets(repo: str, head_sha: str, files: list[dict]) -> tuple[list[T
     return targets, notes
 
 
-def verify_target(target: Target, deadline: float) -> Result:
+def verify_target(cosign: str, target: Target, deadline: float) -> Result:
     identities = target.identities or [{"issuer": ".*", "subject": ".*"}]
     last_err = ""
     unsigned = False
@@ -330,7 +355,7 @@ def verify_target(target: Target, deadline: float) -> Result:
         if remaining < 3:
             break
         cmd = [
-            "cosign", "verify", target.ref,
+            cosign, "verify", target.ref,
             "--certificate-oidc-issuer-regexp", str(ident.get("issuer", ".*")),
             "--certificate-identity-regexp", str(ident.get("subject", ".*")),
         ]
@@ -401,9 +426,14 @@ def main() -> int:
         emit(findings)
         return 0
 
-    if shutil.which("cosign") is None:
+    cosign = find_cosign()
+    if cosign is None:
         findings.append({"severity": "warning",
-                         "message": "`cosign` is not on PATH; signatures for changed OCIRepositories were not checked.",
+                         "message": (
+                             "`cosign` not found on PATH "
+                             f"(`{os.environ.get('PATH', '')}`) or under "
+                             f"`$GITHUB_WORKSPACE/{COSIGN_INSTALL_DIR}`; signatures for "
+                             "changed OCIRepositories were not checked."),
                          "source": PROVIDER})
         emit(findings)
         return 0
@@ -416,7 +446,7 @@ def main() -> int:
 
     deadline = time.monotonic() + OVERALL_BUDGET_SEC
     with ThreadPoolExecutor(max_workers=MAX_PARALLEL) as pool:
-        results = list(pool.map(lambda t: verify_target(t, deadline), targets))
+        results = list(pool.map(lambda t: verify_target(cosign, t, deadline), targets))
     for r in results:
         findings.append({"severity": r.severity, "message": r.message, "source": r.target.file_url})
         sys.stderr.write(f"{PROVIDER}: {r.target.ref} -> {r.severity}\n")

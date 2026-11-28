@@ -162,7 +162,15 @@ jobs:
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           # Literal path (no `$VAR`) so the envsubst stub above is a no-op.
-          install-dir: ${{ runner.temp }}/cosign
+          #
+          # The installer's GITHUB_PATH entry does not reach the provider:
+          # pr-reviewer-action v3 builds each provider's environment from its
+          # own stage env, which carries no PATH (src/run/env.ts
+          # buildStageEnv), so the child falls back to /bin:/usr/bin. The
+          # only runner location it does forward is GITHUB_WORKSPACE, so
+          # cosign goes in a sibling of the checkout (outside the git tree),
+          # where pr_review_cosign_signatures.py looks for it.
+          install-dir: ${{ github.workspace }}/../.pr-review-bin
 
       - name: Review PR
         id: ai-review
