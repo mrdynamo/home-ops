@@ -18,7 +18,7 @@ spec:
           app:
             image:
               repository: ghcr.io/new-usemame/calibre-web-nextgen
-              tag: v4.1.75@sha256:f38e5fc9ee6d29f803dc062c06d00c52f6e600327d50aba3dada0aba49fe6d4d
+              tag: v4.1.76@sha256:97c791c703d4885f6b0710e3e308261da6eaee912bc5625a9297334bccd90ce3
             env:
               TZ: America/Chicago
               PUID: 1000
