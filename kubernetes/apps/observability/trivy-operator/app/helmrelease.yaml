@@ -5,9 +5,18 @@ kind: HelmRelease
 metadata:
   name: trivy-operator
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: trivy-operator
+    spec:
+      url: oci://ghcr.io/home-operations/charts-mirror/trivy-operator
+      ref:
+        tag: 0.38.1
+        digest: sha256:1f4f7e03528d1751892d03058df1403879d90d3f79988d3e67aedcedce77f981
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/home-operations/charts-mirror/\.github/workflows/app-builder\.yaml@refs/heads/main$'
   interval: 1h
   values:
     excludeNamespaces: "kube-system,flux-system,cert-manager"

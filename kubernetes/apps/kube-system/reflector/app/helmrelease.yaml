@@ -6,6 +6,10 @@ metadata:
   name: &name reflector
 spec:
   interval: 1h
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: *name
+    spec:
+      url: oci://ghcr.io/emberstack/helm-charts/reflector
+      ref:
+        tag: 10.0.81
+        digest: sha256:f6b8ea4ab9454d15232141c47167dfbad81de976563eaf4a611a8360c96741d6

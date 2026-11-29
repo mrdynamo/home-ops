@@ -135,7 +135,8 @@ jobs:
           "
 
       # The cosign-signatures evidence provider runs `cosign verify` against
-      # every changed OCIRepository that has a `verify` block, so an unsigned
+      # every changed OCIRepository (or HelmRelease inline OCIRepository chart
+      # template) that has a `verify` block, so an unsigned
       # upstream release (e.g. spegel chart 0.8.2) becomes a blocker instead
       # of a post-merge Flux VerificationError.
       #

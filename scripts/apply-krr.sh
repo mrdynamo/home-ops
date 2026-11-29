@@ -487,11 +487,17 @@ def _is_app_template_hr(doc: Dict[str, Any], *, chart_name: str, chartref_kind: 
 				if isinstance(u, str) and chart_name in u:
 					return True
 
-	# chart.spec.chart style: spec.chart.spec.chart
 	chart = spec.get("chart") or {}
 	if isinstance(chart, dict):
 		chart_spec = chart.get("spec") or {}
 		if isinstance(chart_spec, dict):
+			# Inline OCIRepository chart template (helm-controller >= v1.7.0):
+			# spec.chart.kind: OCIRepository, spec.chart.spec.url
+			if str(chart.get("kind") or "") == "OCIRepository":
+				url = chart_spec.get("url")
+				if isinstance(url, str) and url.rstrip("/").rsplit("/", 1)[-1] == chart_name:
+					return True
+			# HelmChart template style: spec.chart.spec.chart
 			ch = str(chart_spec.get("chart") or "")
 			if ch == chart_name:
 				return True

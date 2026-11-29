@@ -5,9 +5,18 @@ kind: HelmRelease
 metadata:
   name: &app unifi-dns
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: unifi-dns
+    spec:
+      url: oci://ghcr.io/home-operations/charts-mirror/external-dns
+      ref:
+        tag: 1.24.0
+        digest: sha256:5485987599c2f007d914dab0ecc638cf8615ce68833c377fffdf068ddfbf13b6
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/home-operations/charts-mirror/\.github/workflows/app-builder\.yaml@refs/heads/main$'
   interval: 1h
   values:
     fullnameOverride: *app

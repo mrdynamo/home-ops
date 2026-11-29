@@ -6,9 +6,18 @@ metadata:
   name: &app longhorn
 spec:
   interval: 1h
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: longhorn
+    spec:
+      url: oci://ghcr.io/home-operations/charts-mirror/longhorn
+      ref:
+        tag: 1.13.0
+        digest: sha256:690516dfca45aa5244622ff383845c38777c2f718257ba1bcad0141aab3a5e05
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/home-operations/charts-mirror/\.github/workflows/app-builder\.yaml@refs/heads/main$'
   values:
     monitoring:
       enabled: true

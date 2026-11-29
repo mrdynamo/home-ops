@@ -2,7 +2,8 @@
 """Cosign signature evidence provider for the AI PR Reviewer.
 
 For every Flux `OCIRepository` with a `spec.verify` block whose ref the PR
-changes, run `cosign verify` against the new ref using the same
+changes, including the inline OCIRepository chart templates of HelmReleases
+(`spec.chart.kind: OCIRepository`, `spec.chart.spec.verify`), run `cosign verify` against the new ref using the same
 `matchOIDCIdentity` issuer/subject regexes Flux will enforce. A missing or
 non-matching signature is reported as a `blocker`: Flux fails closed with
 `VerificationError` and the artifact never reconciles. Registry/network
@@ -30,8 +31,8 @@ sigstore/cosign-installer does) is invisible here, and Python falls back to
 $GITHUB_WORKSPACE/../.pr-review-bin, and find_cosign() looks there after PATH.
 
 Dependency-free on purpose (the ARC runner image has no PyYAML): OCIRepository
-manifests here are plain block-style YAML, parsed by the small subset parser
-below.
+manifests and HelmRelease `spec.chart` blocks here are plain block-style YAML,
+parsed by the small subset parser below.
 """
 
 from __future__ import annotations
@@ -227,13 +228,50 @@ def parse_yaml_doc(doc: str) -> object:
     return value
 
 
+_HR_NAME_RE = re.compile(r"^  name:\s*(?:&\S+\s+)?(?P<name>[^\s#]+)", re.MULTILINE)
+_HR_CHART_RE = re.compile(r"^  chart:\s*\n(?P<body>(?:(?:    .*|\s*)\n)+)", re.MULTILINE)
+
+
+def _helmrelease_chart_template(doc: str) -> dict | None:
+    """Return a HelmRelease's inline `spec.chart` OCIRepository template as an
+    OCIRepository-shaped dict, or None if it has none.
+
+    Only the `spec.chart` block is parsed: the rest of a HelmRelease (`values`
+    with anchors, block scalars, flow collections) is beyond the subset parser.
+    The block sits at two spaces under `spec:` and runs until the next line at
+    that indent or less.
+    """
+    m = _HR_CHART_RE.search(doc + "\n")
+    if not m:
+        return None
+    try:
+        chart = parse_yaml_doc(m.group("body"))
+    except ValueError:
+        return {"kind": "OCIRepository", "_parse_error": True}
+    if not isinstance(chart, dict) or chart.get("kind") != "OCIRepository":
+        return None
+    name = _HR_NAME_RE.search(doc)
+    return {
+        "kind": "OCIRepository",
+        "metadata": {"name": name.group("name") if name else "<unnamed>"},
+        "spec": chart.get("spec") or {},
+    }
+
+
 def oci_repositories(text: str) -> list[dict]:
-    """Return parsed OCIRepository documents from a (multi-doc) YAML file."""
+    """Return parsed OCIRepository documents from a (multi-doc) YAML file,
+    including the inline OCIRepository chart templates of HelmReleases
+    (`spec.chart.kind: OCIRepository`, helm-controller >= v1.7.0)."""
     docs = []
     for doc in re.split(r"^---\s*$", text, flags=re.MULTILINE):
         # Only parse documents that are OCIRepositories; other kinds in the
         # same file (HelmRelease values, etc.) may use YAML features the
         # subset parser does not support.
+        if re.search(r"^kind:\s*HelmRelease\s*$", doc, flags=re.MULTILINE):
+            template = _helmrelease_chart_template(doc)
+            if template is not None:
+                docs.append(template)
+            continue
         if not re.search(r"^kind:\s*OCIRepository\s*$", doc, flags=re.MULTILINE):
             continue
         try:
@@ -297,7 +335,7 @@ def collect_targets(repo: str, head_sha: str, files: list[dict]) -> tuple[list[T
             if doc.get("_parse_error"):
                 notes.append({
                     "severity": "warning",
-                    "message": f"`{path}`: could not parse OCIRepository document; signature not checked.",
+                    "message": f"`{path}`: could not parse OCIRepository document or HelmRelease chart template; signature not checked.",
                     "source": file_url,
                 })
                 continue
