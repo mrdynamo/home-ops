@@ -5,9 +5,18 @@ kind: HelmRelease
 metadata:
   name: spegel
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: spegel
+    spec:
+      url: oci://ghcr.io/spegel-org/helm-charts/spegel
+      ref:
+        tag: 0.8.1
+        digest: sha256:0f6685e12ba49fa57b3fd4329e0e9695d60d00024df102733f337e4752ca2e61
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/spegel-org/spegel/\.github/workflows/release\.yaml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
   interval: 1h
   values:
     serviceMonitor:

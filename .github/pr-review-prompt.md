@@ -156,7 +156,7 @@ Cross-reference the upstream-vs-repo findings above with Konflate's caution lint
 - **Image changes** from Konflate that you did not surface from the upstream release
   notes → `major` (the lockfile diff told you about the bump; the summary told you
   about a side-car or init container you missed). Cross-check by reading the relevant
-  HelmRelease/OCIRepository file in the diff.
+  HelmRelease file in the diff (its `spec.chart.spec` holds the chart's OCI source).
 - **Render failures** from Konflate → `blocker`. The PR cannot apply cleanly, full stop.
 
 Map Konflate's cautions onto the existing `findings[]` schema (`severity`, `category`,

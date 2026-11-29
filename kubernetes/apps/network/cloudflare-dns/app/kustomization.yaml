@@ -5,6 +5,5 @@ kind: Kustomization
 resources:
   #- ./secret.sops.yaml
   - ./helmrelease.yaml
-  - ./ocirepository.yaml
   - ./dnsendpoint.yaml
   - ./externalsecret.yaml

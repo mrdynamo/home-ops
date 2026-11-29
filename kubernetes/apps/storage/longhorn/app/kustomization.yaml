@@ -8,7 +8,6 @@ resources:
   - ./helmrelease.yaml
   - ./httproute.yaml
   - ./networkpolicy.yaml
-  - ./ocirepository.yaml
   - ./prometheusrule.yaml
   - ./recurringjob.yaml
   - ./storageclass-fast.yaml

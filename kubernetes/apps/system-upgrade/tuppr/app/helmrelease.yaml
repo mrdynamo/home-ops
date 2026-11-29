@@ -4,9 +4,18 @@ kind: HelmRelease
 metadata:
   name: tuppr
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: tuppr
+    spec:
+      url: oci://ghcr.io/home-operations/charts/tuppr
+      ref:
+        tag: 0.5.15
+        digest: sha256:b249e0780b0c75a83bce38e353dfa6c60775db58e5eadfee179beeabbb748007
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/home-operations/tuppr/\.github/workflows/release\.yaml@refs/tags/[0-9]+\.[0-9]+\.[0-9]+$'
   interval: 1h
   values:
     replicaCount: 2

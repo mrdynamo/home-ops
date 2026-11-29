@@ -6,9 +6,18 @@ metadata:
   name: &app node-feature-discovery
 spec:
   interval: 30m
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: *app
+    spec:
+      url: oci://registry.k8s.io/nfd/charts/node-feature-discovery
+      ref:
+        tag: 0.20.1
+        digest: sha256:5c4df0919041454a3a2095965e3ada6bb514095731921f3055aa539669e79e54
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://accounts\.google\.com$'
+            subject: '^(krel-trust|promoter-summaries)@k8s-releng-prod\.iam\.gserviceaccount\.com$'
   values:
     worker:
       tolerations:

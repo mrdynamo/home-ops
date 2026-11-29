@@ -6,9 +6,18 @@ metadata:
   name: metrics-server
 spec:
   interval: 1h
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: metrics-server
+    spec:
+      url: oci://ghcr.io/home-operations/charts-mirror/metrics-server
+      ref:
+        tag: 3.14.0
+        digest: sha256:8a9ade2972ba4a1d748da6a78a313a770dab81ebc004441b13099a2c4329ffa9
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/home-operations/charts-mirror/\.github/workflows/app-builder\.yaml@refs/heads/main$'
   values:
     args:
       - --kubelet-insecure-tls

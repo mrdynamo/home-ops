@@ -5,9 +5,13 @@ kind: HelmRelease
 metadata:
   name: &app prometheus-adapter
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: *app
+    spec:
+      url: oci://ghcr.io/prometheus-community/charts/prometheus-adapter
+      ref:
+        tag: 5.4.2
+        digest: sha256:6dcf6e798f300048cfd079c1792d76ab39138629579a5236c24a11228c235310
   interval: 1h
   values:
     prometheus:

@@ -6,7 +6,6 @@ resources:
   - ./clusterissuer.yaml
   - ./grafanadashboard.yaml
   - ./helmrelease.yaml
-  - ./ocirepository.yaml
   - ./postgres.yaml
   - ./secret.sops.yaml
   - ./selfsigned.yaml

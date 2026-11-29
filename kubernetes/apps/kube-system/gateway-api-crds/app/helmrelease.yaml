@@ -6,6 +6,10 @@ metadata:
   name: gateway-api-crds
 spec:
   interval: 1h
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: gateway-api-crds
+    spec:
+      url: oci://ghcr.io/wiremind/wiremind-helm-charts/gateway-api-crds
+      ref:
+        tag: 1.7.0
+        digest: sha256:76e48adf4ebbe048ec36ea9787d848e65e596d722e0c980de4da25b35181c503
