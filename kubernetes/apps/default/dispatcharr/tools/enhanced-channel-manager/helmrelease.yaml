@@ -18,7 +18,7 @@ spec:
           app:
             image:
               repository: ghcr.io/motwakorb/enhancedchannelmanager
-              tag: 0.18.2-0110-dev@sha256:2374a3f4484033f4aaf91a5a487490c42a8843443ea4bb8bf4d2b4008377a653
+              tag: 0.18.2-0117-dev@sha256:c65c9052a6ce40440287e4cbc29eff904f3109e9fbb75c1c0613127d2b0168d2
             env:
               TZ: America/Chicago
               ECM_LIMIT_CONCURRENCY: 25
@@ -51,7 +51,7 @@ spec:
           mcp:
             image:
               repository: ghcr.io/motwakorb/enhancedchannelmanager-mcp
-              tag: 0.18.2-0110-dev@sha256:52faf04caddc31c3ad09652ccf9eb71c6057aa5cd00edd370ba01df31b5cdf42
+              tag: 0.18.2-0117-dev@sha256:04803d63c861cab6784b00448d06c3fde075d67a20ce4ea35595b2711697f9c8
             resources:
               requests:
                 cpu: 10m
