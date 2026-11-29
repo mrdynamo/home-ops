@@ -9,6 +9,7 @@ resources:
 configMapGenerator:
   - name: recyclarr
     files:
+      - settings.yml=./resources/settings.yml
       - radarr.yaml=./resources/radarr.yaml
       - sonarr.yaml=./resources/sonarr.yaml
 generatorOptions:
