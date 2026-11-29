@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=https://schemas.recyclarr.dev/latest/settings-schema.json
+# Settings Reference: https://recyclarr.dev/reference/settings/server/
+# Changes here require a pod restart (handled by reloader).
+server:
+  schedule:
+    enabled: true
+    cron: 0 16 * * * # Evaluated in TZ (America/Chicago)
+  logging:
+    format: text
+    files: false
