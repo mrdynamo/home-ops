@@ -11,7 +11,14 @@ concurrency:
 
 jobs:
   review:
-    if: github.event.pull_request.user.login == 'robot-rosey[bot]'
+    # The action reviews on a `labeled` event only when the label is its
+    # rereview-label (default `ai-review`); any other label (Renovate's
+    # type/*, area/*) exits with "Review skipped: unrelated-label". Skip those
+    # runs here so they don't spend runner setup time or show as a green
+    # review. Keep this in sync if `rereview-label` is ever set below.
+    if: >-
+      github.event.pull_request.user.login == 'robot-rosey[bot]' &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ai-review')
     name: AI PR Reviewer
     runs-on: arc-home-ops-runner
     # Worst case: CI-status wait (ci-timeout-sec, 300s) + tool loop
