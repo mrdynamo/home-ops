@@ -26,11 +26,25 @@ spec:
           reloader.stakater.com/auto: "true"
         replicas: 2
         strategy: RollingUpdate
+        pod:
+          # The image runs as nonroot (65532) since 1.111; fsGroup makes the
+          # root-owned cert-manager CSI client cert group-readable.
+          securityContext:
+            runAsUser: 65532
+            runAsGroup: 65532
+            runAsNonRoot: true
+            fsGroup: 65532
+            fsGroupChangePolicy: OnRootMismatch
         initContainers:
           gen-prisma-cert:
             image:
               repository: docker.io/library/alpine
               tag: 3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+            # Root so apk can install openssl.
+            securityContext:
+              runAsUser: 0
+              runAsGroup: 0
+              runAsNonRoot: false
             command:
               - /bin/sh
               - -ec
@@ -41,6 +55,7 @@ spec:
                   -inkey /var/run/secrets/postgresql/tls.key \
                   -out /var/run/secrets/prisma/client-identity.p12 \
                   -passout pass:
+                chown 65532:65532 /var/run/secrets/prisma/client-identity.p12
         containers:
           app:
             image:
