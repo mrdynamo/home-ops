@@ -134,6 +134,14 @@ spec:
           backoffLimit: 0
         pod:
           restartPolicy: Never
+          # postgres user in the CNPG image; fsGroup makes the root-owned
+          # cert-manager CSI client key group-readable (0440, which libpq accepts).
+          securityContext:
+            runAsUser: 26
+            runAsGroup: 26
+            runAsNonRoot: true
+            fsGroup: 26
+            fsGroupChangePolicy: OnRootMismatch
         containers:
           app:
             image:
@@ -151,14 +159,9 @@ spec:
                   secretKeyRef:
                     name: "{{ .Release.Name }}-postgres"
                     key: url
-            # Root (with no capabilities) so libpq can read the root-owned
-            # cert-manager CSI client key, same as the dispatcharr backup job.
             securityContext:
               allowPrivilegeEscalation: false
               capabilities: {drop: ["ALL"]}
-              runAsUser: 0
-              runAsGroup: 0
-              runAsNonRoot: false
               readOnlyRootFilesystem: true
             resources:
               requests:
