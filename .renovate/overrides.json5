@@ -124,5 +124,20 @@
       ],
       versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>[a-z0-9.-]+)$",
     },
+    {
+      // Handle Selenium standalone-chrome tags (e.g. 4.54.0-20261124)
+      // The date suffix changes every release, so default docker versioning treats each tag
+      // as a different variant and never proposes updates. Capture it as a numeric "build"
+      // so newer dates (and new Grid versions) sort higher. The single-digit major skips the
+      // Chrome-versioned tags (e.g. 158.0-20261124, 158.0.8127.88-20261124) in the same repo.
+      // https://docs.renovatebot.com/modules/versioning/regex/
+      matchDatasources: [
+        "docker"
+      ],
+      matchPackageNames: [
+        "ghcr.io/seleniumhq/standalone-chrome"
+      ],
+      versioning: "regex:^(?<major>\\d)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d{8})$",
+    },
   ],
 }

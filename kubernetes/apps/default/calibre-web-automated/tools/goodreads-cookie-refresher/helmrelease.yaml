@@ -1,0 +1,175 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app goodreads-cookie-refresher
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+      ref:
+        tag: 5.3.0
+        digest: sha256:0e13b145656490310ada364d8eb708e5f4f6384c7deb60d3f5f0fa56950ff63a
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/bjw-s-labs/helm-charts/\.github/workflows/chart-release-steps\.yaml@refs/heads/main$'
+  interval: 1h
+  values:
+    controllers:
+      *app :
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/lyfts/goodreads-cookie-refresher
+              tag: 1.1.1@sha256:a9ba2e35a53bb6bbfdfe7938b216254a93e32a12aa89f143b507fd08af7e0b54
+            env:
+              TZ: America/Chicago
+              ACCOUNTS: default
+              HTTP_PORT: &port 8080
+              PROFILE_DIR: /home/seluser/Downloads/profile # Path inside the selenium container
+              REFRESH_INTERVAL_SECONDS: 1200
+              SELENIUM_URL: http://localhost:4444
+              TARGET_URL: https://www.goodreads.com/
+            envFrom:
+              - secretRef:
+                  name: "{{ .Release.Name }}-secret"
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket: # /health requires AUTH_TOKEN
+                    port: *port
+                  periodSeconds: 30
+                  failureThreshold: 3
+              readiness: *probes
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 128Mi
+          selenium:
+            image:
+              repository: ghcr.io/seleniumhq/standalone-chrome
+              tag: 4.54.0-20261124@sha256:fbce10ba3f369aa6d3c122a4cab9b7e72af2e80ac45f5e6c306f05b2ff83e270
+            command: ["/bin/bash", "-c"]
+            args:
+              # Clear Chromium singleton files left behind by the previous pod's hostname
+              - |
+                find /home/seluser/Downloads -mindepth 2 -maxdepth 2 \
+                  \( -name SingletonLock -o -name SingletonSocket -o -name SingletonCookie -o -name DevToolsActivePort \) \
+                  -print -delete
+                exec /opt/bin/entry_point.sh
+            env:
+              TZ: America/Chicago
+              SE_NODE_MAX_SESSIONS: 1 # One per ACCOUNTS entry
+              SE_NODE_OVERRIDE_MAX_SESSIONS: true
+              SE_NODE_SESSION_TIMEOUT: 86400 # Must exceed REFRESH_INTERVAL_SECONDS
+            envFrom:
+              - secretRef:
+                  name: "{{ .Release.Name }}-secret"
+            probes:
+              liveness: &selenium_probes
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: &selenium_port 4444
+                  periodSeconds: 30
+                  failureThreshold: 3
+              readiness: *selenium_probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *selenium_port
+                  periodSeconds: 5
+                  failureThreshold: 60
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: false
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1200
+        runAsGroup: 1201
+        fsGroup: 1201
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 192.168.30.121
+        externalTrafficPolicy: Cluster
+        ports:
+          http:
+            port: *port
+      novnc:
+        controller: *app
+        ports:
+          http:
+            port: &novnc_port 7900
+    route:
+      app:
+        hostnames:
+          - "{{ .Release.Name }}.${INTERNAL_SECRET_DOMAIN}"
+        parentRefs:
+          - name: internal
+            namespace: kube-system
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: *port
+      novnc:
+        hostnames:
+          - "goodreads-vnc.${INTERNAL_SECRET_DOMAIN}"
+        parentRefs:
+          - name: internal
+            namespace: kube-system
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: novnc
+                port: *novnc_port
+    persistence:
+      config:
+        existingClaim: "{{ .Release.Name }}"
+        advancedMounts:
+          *app :
+            selenium:
+              - path: /home/seluser/Downloads
+      dshm:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 1Gi
+        advancedMounts:
+          *app :
+            selenium:
+              - path: /dev/shm
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          *app :
+            app:
+              - path: /tmp
