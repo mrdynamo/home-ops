@@ -27,7 +27,7 @@ spec:
           app:
             image:
               repository: ghcr.io/jflxcloud/nexroll
-              tag: 2.5.2@sha256:3e84fa5a04c8a7afc2ecc6215a27356334eaa475ffe66a816c02b299fdd51d8f
+              tag: 2.5.3@sha256:2b05a52af74b737b11fc4b3b1e1abd0c799e59816042c94a69a36869fbab242b
             env:
               TZ: America/Chicago
               PUID: 1000
