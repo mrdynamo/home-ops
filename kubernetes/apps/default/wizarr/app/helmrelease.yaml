@@ -32,6 +32,11 @@ spec:
               TZ: America/Chicago
               PUID: &id 1000
               PGID: *id
+              # Only reachable via the Cilium Gateway (ClusterIP svc); envoy appends the
+              # real peer to X-Forwarded-For, so the default of 1 trusted hop is unspoofable.
+              # Needed for per-visitor rate limits (on by default since v2026.12.0) and
+              # Secure cookies / https URLs.
+              TRUST_PROXY_HEADERS: "true"
             probes:
               liveness: &probes
                 enabled: false
