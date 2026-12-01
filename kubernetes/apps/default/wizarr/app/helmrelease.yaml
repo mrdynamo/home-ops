@@ -27,11 +27,16 @@ spec:
           app:
             image:
               repository: ghcr.io/wizarrrr/wizarr
-              tag: v2026.10.1@sha256:08f2c6de534ec7d36d39a4f55b7c5c379021ca881dc519c702aad0ddafbdc67a
+              tag: v2026.12.0@sha256:cb78c7c581229792c3534bd1a720b586aeb14347532a08d27888fe11610c623f
             env:
               TZ: America/Chicago
               PUID: &id 1000
               PGID: *id
+              # Only reachable via the Cilium Gateway (ClusterIP svc); envoy appends the
+              # real peer to X-Forwarded-For, so the default of 1 trusted hop is unspoofable.
+              # Needed for per-visitor rate limits (on by default since v2026.12.0) and
+              # Secure cookies / https URLs.
+              TRUST_PROXY_HEADERS: "true"
             probes:
               liveness: &probes
                 enabled: false
