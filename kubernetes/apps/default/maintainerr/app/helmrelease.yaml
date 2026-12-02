@@ -53,6 +53,7 @@ spec:
                 exec node dist/main
             env:
               TZ: America/Chicago
+              NODE_OPTIONS: --max-old-space-size-percentage=75
               UI_PORT: &port 80
               #API_PORT: 3002
             probes:
@@ -81,9 +82,9 @@ spec:
             resources:
               requests:
                 cpu: 10m
-                memory: 527Mi
+                memory: 1Gi
               limits:
-                memory: 527Mi
+                memory: 1Gi
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
