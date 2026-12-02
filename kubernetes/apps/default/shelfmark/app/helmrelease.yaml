@@ -43,7 +43,7 @@ spec:
               - shelfmark.main:app
             env:
               TZ: America/Chicago
-              INGEST_DIR: /cwa-book-ingest
+              INGEST_DIR: /cwa-book-ingest/{User}
               HIDE_LOCAL_AUTH: true
             probes:
               liveness: &probes
