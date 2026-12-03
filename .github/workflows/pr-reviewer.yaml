@@ -55,6 +55,7 @@ jobs:
             -H "Authorization: Bearer ${LITELLM_API_KEY}" \
             http://litellm.ai.svc:4000/v1/models > /tmp/litellm-models.json
           grep -qF '"minimax-m3.1-flash"' /tmp/litellm-models.json
+          grep -qF '"minimax-m3"' /tmp/litellm-models.json
 
       - name: Verify SearXNG Reachability
         run: |
@@ -192,6 +193,17 @@ jobs:
           # allowlist below, not from the model swap.
           ai-model: "minimax-m3.1-flash"
           ai-api-key: ${{ secrets.LITELLM_API_KEY }}
+          # Without a fallback, one unusable primary verdict ends the review as
+          # "Primary model unavailable and no fallback model configured", even
+          # though the endpoint is up. The usual sequence: the tool loop runs to
+          # the verdict reserve (25% of tool-loop-wall-clock-sec), the
+          # in-conversation verdict times out inside it, and the standalone
+          # review call then returns thinking with no JSON (or a stray tool
+          # call). Parse failures are not retried on the primary, so the
+          # fallback is the only second attempt. Same LiteLLM base URL, key,
+          # format, and headers; a different model, so a Flash-specific
+          # formatting failure doesn't simply repeat.
+          ai-fallback-model: "minimax-m3"
           # Stable per-run LiteLLM session id (misospace/pr-reviewer-action#1037).
           ai-extra-headers: |
             x-litellm-session-id: AI_PR-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
