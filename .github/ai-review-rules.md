@@ -103,6 +103,24 @@ them, trust the files and say so in the review.
 - Logs: fluent-bit shipping to VictoriaLogs (`victoria-logs-single`).
 - Alerting: Alertmanager via kube-prometheus-stack, plus silence-operator.
 
+## Media
+
+- **Plex**: `ghcr.io/home-operations/plex` in
+  `kubernetes/apps/default/plex/app/helmrelease.yaml` (app-template). The image
+  repackages the Plex Media Server build, so the tag *is* the PMS version.
+  `plexinc/pms-docker` and `home-operations/containers` have no per-build release
+  notes. The `upstream-release-notes` provider pulls them from the official forum
+  thread (`forums.plex.tv/t/30447`), one post per build in the range. If you need
+  to look yourself, `web_fetch` `https://forums.plex.tv/t/30447/<post>.json` or
+  `https://plex.tv/api/downloads/5.json` (current public build only).
+  - **Used**: Intel iGPU hardware transcoding (`gpu.intel.com/i915`), read-only
+    root filesystem with `emptyDir` transcode/tmp, NFS media, LoadBalancer +
+    Gateway API route behind a reverse proxy, `PLEX_ADVERTISE_URL` /
+    `PLEX_NO_AUTH_NETWORKS`, non-root (uid 1000).
+  - **Not used**: NVIDIA transcoding (commented out), DLNA (no host networking, so
+    SSDP discovery can't reach clients), Windows/macOS/NAS
+    package-specific fixes, client-app (Android/FireTV/etc.) changes.
+
 ## Conventions a change must keep
 
 - **Resources**: memory `requests` == memory `limits`, at the smallest value that

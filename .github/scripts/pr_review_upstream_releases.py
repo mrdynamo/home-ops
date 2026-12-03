@@ -998,6 +998,153 @@ def build_findings(targets: Iterable[Target]) -> list[dict]:
     return findings
 
 
+# --- Vendor release notes (projects that don't publish on GitHub) -----------
+# Some upstreams publish nothing usable on GitHub: the repos the image/registry
+# path points at either don't exist or don't track the app's version. Map those
+# owner/repo candidates to a fetcher that reads the vendor's own release feed.
+# A fetcher takes (old_version | None, new_version) and returns findings, or an
+# empty list to fall through to the GitHub path (which then emits its warning).
+
+_RANGE_RE = re.compile(
+    r"\(\s*v?(?P<old>[0-9][^\s()]*)\s*(?:➔|→|->)\s*v?(?P<new>[0-9][^\s()]*)\s*\)"
+)
+
+
+def extract_version_range(pr: dict) -> tuple[str | None, str | None]:
+    """Old and new version from a Renovate title: `... ( 1.2.3 ➔ 1.3.0 )`."""
+    m = _RANGE_RE.search(pr.get("title") or "")
+    if not m:
+        return None, None
+    return m.group("old"), m.group("new")
+
+
+def _fetch_json(url: str) -> object | None:
+    text = _fetch_url_text(url, max_bytes=5_000_000)
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return None
+
+
+# Plex Media Server: ghcr.io/home-operations/plex repackages the PMS .deb, and
+# plexinc/pms-docker only versions the container scaffolding, so neither has
+# GitHub releases per PMS build. Plex announces every build (beta and public)
+# with full NEW/FIXED notes in one Discourse thread, readable as JSON.
+_PLEX_FORUM_TOPIC = "https://forums.plex.tv/t/30447"
+_PLEX_DOWNLOADS_API = "https://plex.tv/api/downloads/5.json"
+_PLEX_POST_VERSION_RE = re.compile(r"Plex Media Server\s+v?(\d+\.\d+\.\d+\.\d+)")
+_PLEX_MAX_PAGES = 8        # ~20 posts per page; ~4 posts per PMS release
+_PLEX_MAX_BUILDS = 12      # keep output under evidence-provider-max-output-bytes
+_PLEX_MAX_CHARS = 6000
+
+
+def fetch_plex_release_notes(old_version: str | None, new_version: str) -> list[dict]:
+    new_n = numeric_version(new_version)
+    old_n = numeric_version(old_version) if old_version else ()
+    if not new_n:
+        return []
+
+    def in_range(n: tuple[int, ...]) -> bool:
+        return n <= new_n and (n > old_n if old_n else n == new_n)
+
+    # version -> (text, post_number); keep the longest post per build, since
+    # the "now available to everyone" post is usually a one-line repeat of the
+    # earlier beta post that carries the notes.
+    builds: dict[tuple[int, ...], tuple[str, str, int]] = {}
+    topic = _fetch_json(f"{_PLEX_FORUM_TOPIC}.json")
+    post_number = topic.get("highest_post_number") if isinstance(topic, dict) else None
+    seen_posts: set[int] = set()
+    for _ in range(_PLEX_MAX_PAGES if post_number else 0):
+        page = _fetch_json(f"{_PLEX_FORUM_TOPIC}/{post_number}.json")
+        posts = (page or {}).get("post_stream", {}).get("posts") if isinstance(page, dict) else None
+        if not posts:
+            break
+        reached_floor = False
+        for post in posts:
+            num = post.get("post_number") or 0
+            if num in seen_posts:
+                continue
+            seen_posts.add(num)
+            text = _html_to_markdownish(post.get("cooked") or "")
+            m = _PLEX_POST_VERSION_RE.search(text)
+            if not m:
+                continue
+            n = numeric_version(m.group(1))
+            if n <= (old_n or new_n) and not in_range(n):
+                reached_floor = True
+            if in_range(n) and len(text) > len(builds.get(n, ("", "", 0))[0]):
+                builds[n] = (text, m.group(1), num)
+        oldest = min(p.get("post_number") or 0 for p in posts)
+        if reached_floor or oldest <= 1:
+            break
+        post_number = oldest - 1
+
+    findings: list[dict] = []
+    for n in sorted(builds)[-_PLEX_MAX_BUILDS:]:
+        text, version, num = builds[n]
+        if len(text) > _PLEX_MAX_CHARS:
+            text = text[:_PLEX_MAX_CHARS] + f"\n\n[release notes truncated at {_PLEX_MAX_CHARS} chars]"
+        findings.append({
+            "severity": "info",
+            "message": (
+                f"Plex Media Server release notes for build {version} (official "
+                f"Plex forum release thread; covers {old_version or '?'} → "
+                f"{new_version}).\n\n{text}"
+            ),
+            "source": f"{_PLEX_FORUM_TOPIC}/{num}",
+        })
+    if findings:
+        if old_n and len(builds) > _PLEX_MAX_BUILDS:
+            findings[0]["message"] = (
+                f"[{len(builds) - _PLEX_MAX_BUILDS} older build(s) in range omitted]\n\n"
+                + findings[0]["message"]
+            )
+        return findings
+
+    # Forum unreachable: plex.tv's downloads API carries the notes for the
+    # current public build only, which is usually the one Renovate bumps to.
+    data = _fetch_json(_PLEX_DOWNLOADS_API)
+    linux = (data or {}).get("computer", {}).get("Linux", {}) if isinstance(data, dict) else {}
+    if numeric_version(linux.get("version") or "") == new_n:
+        body = (
+            f"NEW:\n{linux.get('items_added') or '(none listed)'}\n\n"
+            f"FIXED:\n{linux.get('items_fixed') or '(none listed)'}"
+        )[:_PLEX_MAX_CHARS]
+        return [{
+            "severity": "info",
+            "message": (
+                f"Plex Media Server release notes for {linux.get('version')} "
+                f"(plex.tv downloads API; current public build only, so "
+                f"intermediate builds after {old_version or '?'} are not "
+                f"covered).\n\n{body}"
+            ),
+            "source": _PLEX_DOWNLOADS_API,
+        }]
+    return []
+
+
+_VENDOR_FETCHERS = {
+    "home-operations/plex": fetch_plex_release_notes,
+    "plexinc/pms-docker": fetch_plex_release_notes,
+}
+
+
+def vendor_findings(target: Target, pr: dict) -> list[dict]:
+    fetcher = next(
+        (_VENDOR_FETCHERS[c.lower()] for c in target.owner_repo_candidates
+         if c.lower() in _VENDOR_FETCHERS),
+        None,
+    )
+    if fetcher is None:
+        return []
+    old_v, new_v = extract_version_range(pr)
+    if numeric_version(new_v or "") != numeric_version(target.version):
+        old_v = None
+    return fetcher(old_v, target.version)
+
+
 def main() -> int:
     repo = os.environ.get("REPO", "").strip()
     pr_number = os.environ.get("PR_NUMBER", "").strip()
@@ -1050,7 +1197,16 @@ def main() -> int:
                 continue
 
     targets = infer_targets(pr, files)
-    findings = build_findings(targets)
+    findings: list[dict] = []
+    github_targets: list[Target] = []
+    for target in targets:
+        from_vendor = vendor_findings(target, pr)
+        if from_vendor:
+            findings.extend(from_vendor)
+        else:
+            github_targets.append(target)
+    if github_targets or not findings:
+        findings.extend(build_findings(github_targets))
     payload = {"severity": "info", "findings": findings}
 
     # Diagnostic output to stderr so failures are visible in CI logs.

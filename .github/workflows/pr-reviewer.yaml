@@ -242,6 +242,7 @@ jobs:
             docs.openwebui.com,docs.searxng.org,
             wiki.servarr.com,trash-guides.info,docs.paperless-ngx.com,
             docs.mealie.io,docs.karakeep.app,gatus.io,
+            forums.plex.tv,plex.tv,
             developer.1password.com,developers.cloudflare.com
           # Turns on the native-loop web_search tool via the in-cluster
           # SearXNG (JSON format enabled; its limiter passes 10.0.0.0/8, so
