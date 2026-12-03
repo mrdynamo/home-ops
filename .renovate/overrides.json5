@@ -57,6 +57,20 @@
       ],
       allowedVersions: "<3.0.0",
     },
+    {
+      description: [
+        "LiteLLM: hold on 1.111.x. 1.112 records Claude subscription OAuth usage at $0 with no opt-out",
+        "(https://togithub.com/BerriAI/litellm/pull/52901).",
+        "Remove once the opt-out request lands: https://togithub.com/BerriAI/litellm/issues/56051",
+      ],
+      matchDatasources: [
+        "docker"
+      ],
+      matchPackageNames: [
+        "ghcr.io/berriai/litellm"
+      ],
+      allowedVersions: "<1.112.0",
+    },
     // {
     //   // Handle Dispatcharr tags
     //   // https://docs.renovatebot.com/modules/versioning/regex/
