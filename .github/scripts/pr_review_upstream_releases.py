@@ -383,14 +383,115 @@ def extract_owner_repo_candidates(blob: str) -> list[str]:
     return found
 
 
-def infer_targets(pr: dict, files: list[dict]) -> list[Target]:
-    """Collect (owner/repo, version) targets from the PR title, body, and diff.
+_MD_LINK_RE = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<url>[^)\s]+)\)")
+_GITHUB_URL_REPO_RE = re.compile(
+    r"^https?://(?:redirect\.)?github\.com/(?P<owner>[A-Za-z0-9._-]+)/"
+    r"(?P<repo>[A-Za-z0-9._-]+?)(?:\.git)?(?:[/#?]|$)"
+)
+_CHANGE_RE = re.compile(r"`v?(?P<old>[^`]+)`\s*(?:→|➔|->)\s*`v?(?P<new>[^`]+)`")
+_HEX_DIGEST_RE = re.compile(r"^[0-9a-f]{7,64}$")
+# Renovate datasource prefixes on package names: `github:owner/repo`,
+# `aqua:owner/repo`, `ubi:owner/repo`, …
+_PKG_PREFIX_RE = re.compile(r"^[a-z][a-z0-9-]*:(?!//)")
 
-    For each version-bearing line in the PR, gather every plausible owner/repo
-    candidate (multiple paths can match for registry-style images). At fetch
-    time, we try each candidate — first GitHub release hit wins.
+
+def parse_renovate_table(body: str) -> list[Target]:
+    """Targets from Renovate's update table (`| Package | ... | Change |`).
+
+    One row per package with the old → new versions and the upstream repo
+    Renovate resolved (its `([source](...))` link). This is the only part of
+    a Renovate body that describes *this* update — everything below it is
+    pasted upstream release notes, full of unrelated `owner/repo` strings and
+    version numbers, so the body is never scanned freely.
     """
-    blobs: list[str] = [pr.get("title", ""), pr.get("body") or ""]
+    targets: list[Target] = []
+    seen: set[tuple[str, tuple[str, ...]]] = set()
+    cols: dict[str, int] | None = None
+    for raw_line in body.splitlines():
+        line = raw_line.strip()
+        if not line.startswith("|"):
+            cols = None
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        lowered = [c.lower() for c in cells]
+        if "package" in lowered and "change" in lowered:
+            cols = {name: i for i, name in enumerate(lowered)}
+            continue
+        if cols is None or all(set(c) <= set("-: ") for c in cells):
+            continue
+        if len(cells) <= max(cols["package"], cols["change"]):
+            continue
+        change = _CHANGE_RE.search(cells[cols["change"]])
+        if not change:
+            continue
+        old_v, new_v = change.group("old").strip(), change.group("new").strip()
+        update_type = cells[cols["update"]].lower() if "update" in cols and cols["update"] < len(cells) else ""
+        if update_type == "digest" or _HEX_DIGEST_RE.match(new_v):
+            continue  # digest-only bump: no version, no release notes
+
+        pkg_cell = cells[cols["package"]]
+        links = list(_MD_LINK_RE.finditer(pkg_cell))
+        name = links[0].group("text") if links else re.sub(r"[`*]", "", pkg_cell).split()[0]
+        name = _PKG_PREFIX_RE.sub("", name.strip())
+
+        candidates: list[str] = []
+
+        def add(candidate: str) -> None:
+            if candidate and candidate.lower() not in {c.lower() for c in candidates}:
+                candidates.append(candidate)
+
+        # The `source` link is the upstream repo; the name link is often a
+        # homepage, but is a repo for GitHub-hosted packages and actions.
+        for link in sorted(links, key=lambda l: l.group("text") != "source"):
+            m = _GITHUB_URL_REPO_RE.match(link.group("url"))
+            if m:
+                add(f"{m.group('owner')}/{m.group('repo')}")
+        for owner, repo in _registry_segments(name):
+            add(f"{owner}/{repo}")
+        if re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+", name):
+            add(name)  # `actions/setup-node`, `FiloSottile/age`
+        if not candidates:
+            continue
+
+        key = (new_v, tuple(c.lower() for c in candidates))
+        if key in seen:
+            continue  # same package listed per manager (e.g. OCI + HelmChart)
+        seen.add(key)
+        targets.append(Target(
+            owner_repo_candidates=candidates,
+            version=new_v,
+            chart_name=name.rstrip("/").rsplit("/", 1)[-1],
+            old_version=old_v,
+        ))
+    return targets
+
+
+def infer_targets(pr: dict, files: list[dict]) -> list[Target]:
+    """Collect (owner/repo, version) targets for the PR.
+
+    Renovate's update table is authoritative when present. Otherwise fall back
+    to the title and the changed files' version-bearing diff lines.
+    """
+    from_table = parse_renovate_table(pr.get("body") or "")
+    if from_table:
+        return from_table
+    targets = _infer_targets_heuristic(pr, files)
+    old_v, new_v = extract_version_range(pr)
+    if len(targets) == 1 and numeric_version(new_v or "") == numeric_version(targets[0].version):
+        targets[0].old_version = old_v or ""
+    return targets
+
+
+def _infer_targets_heuristic(pr: dict, files: list[dict]) -> list[Target]:
+    """Fallback for PRs without a Renovate update table.
+
+    For each version-bearing line in the title and diff, gather every
+    plausible owner/repo candidate (multiple paths can match for
+    registry-style images). At fetch time, we try each candidate — first
+    GitHub release hit wins. The PR body is deliberately not scanned: when it
+    exists it is release notes or prose, not a description of the bump.
+    """
+    blobs: list[str] = [pr.get("title", "")]
     last_chart_name = ""
     for entry in files:
         patch = entry.get("patch")
@@ -561,6 +662,7 @@ class Target:
     owner_repo_candidates: list[str]   # primary guesses from PR title/diff
     version: str                        # e.g. "1.14.0" (no leading 'v')
     chart_name: str = ""                # last registry path segment, used for org-sibling heuristic
+    old_version: str = ""               # version being replaced, when known
 
     @property
     def key(self) -> str:
@@ -657,12 +759,23 @@ def fetch_release_notes(target: Target) -> tuple[str | None, dict | None]:
             seen.add(cand)
             candidates.append(cand)
 
+    # Monorepo chart repos tag per chart: `kube-prometheus-stack-94.4.1`.
+    prefixes = list(_TAG_PREFIXES)
+    if target.chart_name:
+        prefixes += [f"{target.chart_name}-", f"{target.chart_name}-v"]
+
+    # Exact tag on every candidate before any approximate match: a wrong first
+    # candidate (an image whose OCI source label names its base image, e.g.
+    # wizarr → astral-sh/uv) must not win with a "closest" release of the
+    # wrong project when a later candidate has the exact one.
     for owner_repo in candidates:
-        for prefix in _TAG_PREFIXES:
+        for prefix in prefixes:
             tag = f"{prefix}{target.version}"
             data = gh_json(["repos", owner_repo, "releases", "tags", tag])
             if isinstance(data, dict) and data.get("tag_name"):
                 return owner_repo, data
+
+    for owner_repo in candidates:
 
         # Non-semver targets (dev/nightly/edge, prerelease like
         # `0.18.2-0043-dev`, date-suffixed tags) must NOT use the proximity
@@ -1131,7 +1244,7 @@ _VENDOR_FETCHERS = {
 }
 
 
-def vendor_findings(target: Target, pr: dict) -> list[dict]:
+def vendor_findings(target: Target) -> list[dict]:
     fetcher = next(
         (_VENDOR_FETCHERS[c.lower()] for c in target.owner_repo_candidates
          if c.lower() in _VENDOR_FETCHERS),
@@ -1139,10 +1252,7 @@ def vendor_findings(target: Target, pr: dict) -> list[dict]:
     )
     if fetcher is None:
         return []
-    old_v, new_v = extract_version_range(pr)
-    if numeric_version(new_v or "") != numeric_version(target.version):
-        old_v = None
-    return fetcher(old_v, target.version)
+    return fetcher(target.old_version or None, target.version)
 
 
 def main() -> int:
@@ -1200,7 +1310,7 @@ def main() -> int:
     findings: list[dict] = []
     github_targets: list[Target] = []
     for target in targets:
-        from_vendor = vendor_findings(target, pr)
+        from_vendor = vendor_findings(target)
         if from_vendor:
             findings.extend(from_vendor)
         else:
