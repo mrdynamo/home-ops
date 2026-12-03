@@ -281,6 +281,15 @@ package/version, write that explicitly instead ("Release notes for `<X>` at
 version `<Y>` were not available in the corpus"). Never claim a fetch was
 "blocked" when the fetch actually succeeded and produced content.
 
+**An evidence gap is not a defect.** Missing release notes, an advisory source
+you could not check, or an upstream you could not identify go in the body as a
+plain statement of what is missing. They are never a `blocker` or `major`
+finding: a finding at those severities must name something in the change that
+is wrong. If you want the gap tracked as a finding, use `category:
+"verification"` at `minor` or `info`. The action treats `verification` as
+never blocking, so the gap is visible without withholding approval, and a later
+review can close it once the evidence exists.
+
 ## Structured findings (mandatory for the strict verdict policy)
 
 The reviewer action runs under the v3 default `verdict_policy=strict`, which
@@ -426,8 +435,11 @@ Required top-level keys, in this order:
       block. Never blocks on its own.
     - `info` — feature adoptions worth surfacing. Never blocks.
   - `category` — string, one of `security`, `compatibility`,
-    `performance`, `docs`, `tests`, `style`, `question`, `bug`, `other`.
-    Use `compatibility` for breaking changes and `docs` for deprecations.
+    `performance`, `docs`, `tests`, `style`, `question`, `bug`, `other`,
+    `verification`. Use `compatibility` for breaking changes and `docs` for
+    deprecations. Use `verification` for something to confirm that the
+    available evidence cannot settle (see "An evidence gap is not a defect");
+    it never blocks, so never raise it at `blocker` or `major`.
   - `file` — string path of the repo file the finding touches, or `null`
     when there is no single file (e.g. an operator must run a one-shot
     data migration that lives entirely upstream).
@@ -441,13 +453,39 @@ Required top-level keys, in this order:
   in the body's Breaking changes or Deprecations sections, and every
   Breaking changes or Deprecations bullet in the body MUST have a matching
   finding. The body and the findings array must agree.
+- `thread_dispositions` — array of objects. **Required whenever the corpus
+  has an "Unresolved Review Threads" section**; omit it otherwise. Those
+  threads are findings this reviewer posted on earlier commits. An earlier
+  `blocker`/`major` with no disposition is treated as an unverified blocking
+  claim, and approval is withheld even when this review finds nothing wrong.
+  Emit one entry per listed thread:
+  `{"thread_id": "<id exactly as shown, e.g. PRRT_…>", "disposition": "fixed" | "open" | "disputed" | "withdrawn", "evidence": "<why>"}`.
+  Each entry is your current-head re-evaluation of that finding; don't carry
+  over its old severity or trust replies to it:
+  - `fixed` — it no longer applies at this head. `evidence` MUST cite a
+    location that exists at the reviewed head: `path`, `path:LINE`,
+    `path:LINE-END`, or a diff anchor as the PR Diff section renders it
+    (`path:+START-END`). The action checks that the citation resolves; a
+    `fixed` without one stays open. For example, an earlier "release notes
+    were not available" finding is `fixed` once the Evidence Providers section
+    has the notes. Cite the file the thread is on and name the evidence
+    source in the same sentence.
+  - `disputed` — the earlier finding was wrong when it was raised (it
+    misread the diff, or it flagged an evidence gap as a defect). A reasoned
+    explanation is enough; don't invent a code citation.
+  - `open` — you confirmed the problem is still present at this head. Say
+    what you checked. An `open` without a reason is recorded as unverified.
+  - `withdrawn` — only for an earlier `verification` or `question` finding
+    that a reply has answered with evidence.
+  Don't repeat a carried thread in `findings`: a supported `open` is
+  re-emitted automatically, and `fixed`/`disputed` threads are closed.
 
-Keys that the action's own verdict schema defines (for example
-`dependency_coverage` and `requirement_coverage`, which the action's
-instructions in the user message describe) are allowed and should be filled in
-when the user message asks for them. Do not invent any other top-level keys
-(no `summary`, no `sources`, etc.: sources belong in the markdown body, not as
-a JSON sibling). The in-body
+Keys that the action's own verdict schema defines are allowed and should be
+filled in when the corpus or user message calls for them. These are
+`thread_dispositions` (above), `dependency_coverage`, `requirement_coverage`,
+`human_review_dispositions`, and `smart_review_requested` /
+`smart_review_reason`. Do not invent any other top-level keys (no `summary`, no
+`sources`, etc.: sources belong in the markdown body, not as a JSON sibling). The in-body
 `**Verdict**` heading is kept only because it renders cleanly in GitHub;
 under `verdict_policy=strict` the JSON `verdict` field is a hint to the
 model of what it intended, not the published verdict.
