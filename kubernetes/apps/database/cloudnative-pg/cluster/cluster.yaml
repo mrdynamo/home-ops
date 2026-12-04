@@ -90,7 +90,7 @@ spec:
 
       - name: timescaledb
         image:
-          reference: ghcr.io/mrdynamo/timescaledb-bridge:2.32.1@sha256:72167b290280a1c12259e80963f47ed8199991bff12cd6762bc6e241ab7f4da8
+          reference: ghcr.io/mrdynamo/timescaledb-bridge:2.32.2@sha256:2fad125c1d72840adb1d9bc3048b7f7ca5f92e00b91fb62d85dd163638f3dc68
 
       - name: timescaledb_toolkit
         image:
