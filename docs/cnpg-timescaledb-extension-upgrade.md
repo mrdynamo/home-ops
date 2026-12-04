@@ -95,6 +95,9 @@ source <(awk '/^# Primary pod name/,/^tracearr_restart\(\)/' ~/dev/home-ops/docs
 PRIMARY() { kubectl -n database get cluster postgres -o jsonpath='{.status.currentPrimary}'; }
 psqlp() { kubectl -n database exec "$(PRIMARY)" -c postgres -- psql -X -v ON_ERROR_STOP=1 -d tracearr "$@"; }
 
+# No pager in this shell: gh and git otherwise open output in less ("(END)"), which needs a keypress to leave.
+export GH_PAGER=cat GIT_PAGER=cat
+
 # Cluster phase + the runtime and extension images each instance actually runs.
 pgstate() {
   kubectl -n database get cluster postgres -o jsonpath='{.status.phase}{"  primary="}{.status.currentPrimary}{"\n"}'

@@ -30,8 +30,12 @@ Whenever you give the user steps to run (upgrade plans, rollbacks, recovery):
    so steps stay distinct and the user can name the exact one that failed. Put the
    label before the block and follow the block with what it should print
    (**Expect:**) and when to stop (**STOP if:**). **End every command with a comment
-   carrying its label** (`pgbackup pre-timescaledb-2-32-2  # 2e`), so the label shows
-   in the terminal and in shell history next to its output. In a block with several
+   made of the tag `cnpg-ext-upgrade` and the step label**
+   (`pgbackup pre-timescaledb-2-32-2  # cnpg-ext-upgrade 2e`). The label shows in the
+   terminal next to the output. The tag lets the user find every command of these runs
+   in shell history (atuin) by searching `cnpg-ext-upgrade`, or one step with
+   `cnpg-ext-upgrade 2e`. Use exactly this tag, for every procedure in this skill
+   (P1, P2, P3, rollback, recovery sub-steps such as `# cnpg-ext-upgrade 2f.1`). In a block with several
    lines, put the comment on the last line, after the closing quote of any multi-line
    argument (never inside a quoted string or a heredoc). The user's zsh has
    `interactivecomments` on; in a shell without it, `#` would become an argument. Step `0a` loads the helpers. Say
@@ -39,11 +43,16 @@ Whenever you give the user steps to run (upgrade plans, rollbacks, recovery):
    variable a later step uses.
 3. **Verification commands print their result and return on their own.** Never give
    `while true` loops, `watch`, `kubectl get -w`, `kubectl logs -f`, or anything the
-   user has to stop with Ctrl-C / Ctrl-Z to read the output. Use the guide's
-   self-terminating helpers:
+   user has to stop with Ctrl-C / Ctrl-Z to read the output. **Pagers count too**:
+   `gh` and `git` open output in `less` (`(END)`) unless paging is off. Loading the
+   helpers (step `0a`) exports `GH_PAGER=cat GIT_PAGER=cat` for that shell. Have 0a
+   print both values so the user can see it took effect, and remind the user that a
+   new shell needs 0a again. Use the guide's self-terminating helpers:
    - `rollout_wait <new tag or digest prefix>` (after `flux_apply`) instead of
      looping `pgstate`. It prints `OK` or `STOP` and returns within 30 min.
    - `jobs_verify` instead of `T0=$(jobs_kick …); sleep 300; jobs_check "$T0"`.
+   - A PR's `mergeStateStatus` of `UNKNOWN` only means GitHub hasn't computed it yet.
+     The recovery step is the same query again after ~10 s; it is not a STOP.
    - `pgbackup`, `rehearse`, `gh pr checks N --watch`, `gh run watch --exit-status` and
      `kubectl rollout status --timeout=…` are fine: they wait, then exit by themselves.
 4. **When the user reports an error, a failure, or unexpected output,** always answer
@@ -69,14 +78,14 @@ Example:
 
 **2a.** Merge the bridge PR. Review: https://github.com/mrdynamo/home-ops/pull/4215
 ```sh
-gh pr merge 4215 -R mrdynamo/home-ops --squash  # 2a
+gh pr merge 4215 -R mrdynamo/home-ops --squash  # cnpg-ext-upgrade 2a
 ```
 **Expect:** `✓ Squashed and merged pull request mrdynamo/home-ops#4215`.
 **STOP if:** it is refused (not `APPROVED` / `CLEAN`): check with `gh pr view 4215 -R mrdynamo/home-ops --json reviewDecision,mergeStateStatus`.
 
 **2c.** Wait for the rollout:
 ```sh
-rollout_wait 2.32.2  # 2c
+rollout_wait 2.32.2  # cnpg-ext-upgrade 2c
 ```
 **Expect:** both instances list `timescaledb-bridge:2.32.2@…`, then `OK    rollout complete`.
 **STOP if:** it prints `STOP` (go to guide §7, before the `ALTER`).
