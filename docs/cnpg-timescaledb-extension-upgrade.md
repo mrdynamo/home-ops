@@ -37,7 +37,7 @@ built from source against `RUNTIME_IMAGE`, recorded in the image label `io.githu
 |---|---|---|
 | New TimescaleDB or toolkit release (`VERSION`) | Renovate | Automatic, once its tests pass |
 | New CNPG runtime minor (`RUNTIME_IMAGE` → `X.Y-standard-trixie`) | Renovate | **Manual**, only as part of procedure P3 |
-| `OLD_VERSION = production (…)` | `Sync Production Versions` workflow (hourly, at :23; never merges itself) | **Manual**, only after the `ALTER` (P1 step 10). It reads the home-ops `main` tag, so it opens within the hour of the home-ops merge, **before** the `ALTER`: leave it open until then. |
+| `OLD_VERSION = production (…)` | `Sync Production Versions` workflow (hourly, at :23; never merges itself) | **Manual**, only after the `ALTER` (P1 step 10). It reads the home-ops `main` tag, so it opens within the hour of the home-ops merge, **before** the `ALTER`: leave it open until then. Don't wait for the schedule: P1 step 10 runs it on demand with `sync_pr`. |
 
 Every PR runs, per app:
 - `TestFreshInstall`: the image installs and works; for TimescaleDB, jobs run through the scheduler.
@@ -245,6 +245,34 @@ rollout_wait() {
   pgstate; echo "STOP  rollout not complete after 30 min"; return 1
 }
 
+# P1 step 10: run Sync Production Versions now (its schedule is hourly at :23, so after a merge the PR usually
+# does not exist yet), wait for that run, set N to the open OLD_VERSION PR, and print it with OK if its title
+# names exactly the versions installed in production (i.e. the ALTER is done), else STOP. Ends on its own.
+# Safe to repeat: the workflow opens or updates one PR (fixed branch) and queues concurrent runs.
+# The workflow reads home-ops main via raw.githubusercontent.com (stale up to ~5 min after a merge).
+sync_pr() {
+  local t0 rid i want title
+  t0=$(date -u -d '-1 min' +%Y-%m-%dT%H:%M:%SZ)
+  gh workflow run sync-production-versions.yaml -R mrdynamo/containers || return 1
+  for i in $(seq 1 12); do
+    sleep 5
+    rid=$(gh run list -R mrdynamo/containers -w sync-production-versions.yaml -e workflow_dispatch --created ">=$t0" -L1 --json databaseId -q '.[0].databaseId')
+    [ -n "$rid" ] && break
+  done
+  [ -n "$rid" ] || { echo "STOP  the dispatched sync run did not appear within 60 s"; return 1; }
+  echo "sync run $rid: waiting..."
+  gh run watch "$rid" -R mrdynamo/containers --exit-status >/dev/null || { echo "STOP  sync run $rid did not succeed: gh run view $rid -R mrdynamo/containers --log-failed"; return 1; }
+  N=$(gh pr list -R mrdynamo/containers --state open --search 'OLD_VERSION in:title' --json number -q '.[0].number')
+  [ -n "$N" ] || { echo "STOP  sync run $rid succeeded but no OLD_VERSION PR is open (OLD_VERSION already matches home-ops main, or the merge is <5 min old: run sync_pr again)"; return 1; }
+  title=$(gh pr view "$N" -R mrdynamo/containers --json title -q .title)
+  want=$(psqlp -At -c "select string_agg(extname || ' ' || extversion, ', ' order by extname) from pg_extension where extname in ('timescaledb', 'timescaledb_toolkit')")
+  echo "N=$N  $title"; echo "https://github.com/mrdynamo/containers/pull/$N"
+  case "$title" in
+    *"($want)") echo "OK    title matches the installed versions ($want)" ;;
+    *) echo "STOP  title does not match the installed versions ($want): ALTER not done, or main changed"; return 1 ;;
+  esac
+}
+
 # After a timescaledb ALTER: end the other client sessions in the tracearr database. They still hold the old
 # library and would FATAL on their next query; ending them now makes PgBouncer (session mode, idle server
 # connections kept 300 s) drop them before it can hand one to the restarted Tracearr.
@@ -310,7 +338,7 @@ Notation: `EXT` is `timescaledb` or `timescaledb_toolkit`; `APP` is `timescaledb
    ```
    For **timescaledb_toolkit**, also repeat the `approx_percentile` query from step 6 (`t`, now on NEW). For **timescaledb**, check Tracearr came back cleanly: `kubectl -n default logs deploy/tracearr --since=10m | grep -iE 'error|fatal'` shows only the cut-off errors from just before its restart.
 9. **Record:** update §6 (production state) in this file.
-10. **Sync `OLD_VERSION`** in containers. The `Sync Production Versions` workflow has usually opened the PR `OLD_VERSION = production (…)` already (see §1); to run it now: `gh workflow run sync-production-versions.yaml -R mrdynamo/containers`, then `gh pr list -R mrdynamo/containers --state open --search 'OLD_VERSION in:title'`. Its title must name exactly the versions `extver` shows. Merge it **only now**, after step 8 passed, and once its checks pass (`gh pr checks N -R mrdynamo/containers --watch`, then `gh pr merge N -R mrdynamo/containers --squash`); wait for its `Release` run (`gh run list -R mrdynamo/containers -w release.yaml -L3`). The Release republishes `APP:NEW` without the OLD library. Renovate then offers that as a home-ops **digest-only** PR: P2, optional (it changes nothing functionally). If a P3 comes next, leave it open: P3 deploys a newer build of the same tag, and Renovate autocloses the digest PR when the P3 merges.
+10. **Sync `OLD_VERSION`** in containers. **Always start with `sync_pr`**: don't just look for the PR. The workflow runs only at :23 past the hour, so a merge after :23 leaves no PR for up to an hour (it happened in both P1s on 2026-12-04). `sync_pr` dispatches the workflow, waits for that run, sets `N`, and prints `OK` only if the PR title `OLD_VERSION = production (…)` names exactly the versions `extver` shows. Merge it **only now**, after step 8 passed, and once its checks pass (`gh pr checks N -R mrdynamo/containers --watch`, then `gh pr merge N -R mrdynamo/containers --squash`); wait for its `Release` run (`gh run list -R mrdynamo/containers -w release.yaml -L3`). The Release republishes `APP:NEW` without the OLD library. Renovate then offers that as a home-ops **digest-only** PR: P2, optional (it changes nothing functionally). If a P3 comes next, leave it open: P3 deploys a newer build of the same tag, and Renovate autocloses the digest PR when the P3 merges.
 
 ### P2: extension (or runtime OS) rebuild, same version
 
@@ -444,7 +472,7 @@ Before it: both new images were listed from the registry and contained the OLD a
 | `ALTER EXTENSION` fails: no update path | The image lacks `EXT--OLD--NEW.sql` | Should have been caught by the P1 pre-ALTER checks; revert the image (§7) |
 | Toolkit function errors `could not access file "$libdir/timescaledb_toolkit-…"` | Image without the installed version's library | Revert, or finish the `ALTER` if the update script is present |
 | Jobs fail with `cannot drop portal` | TimescaleDB < 2.32.1 on PostgreSQL ≥ 18.7 | Revert the runtime change (P3 step 10) |
-| `rehearse` fails: "OLD_VERSION must be the version running in production" | Containers `OLD_VERSION` is out of sync with home-ops `main` | Run/merge the `Sync Production Versions` PR (only if production's `ALTER` is done) |
+| `rehearse` fails: "OLD_VERSION must be the version running in production" | Containers `OLD_VERSION` is out of sync with home-ops `main` | `sync_pr`, then merge its PR (only if production's `ALTER` is done) |
 | Backup stays in `running` or ends `failed` | barman-cloud plugin / object store | Do not proceed (rule 4); `kubectl -n database describe backups.postgresql.cnpg.io <name>` and the `plugin-barman-cloud` container log of the pod in `.status.instanceID.podName` |
 | Backup `failed`: `pg_backup_start command: canceling statement due to conflict with recovery` | Taken on the standby (the CNPG default) while the cluster was busy | Use `pgbackup` (it sets `target: primary`) with a new name |
 | `kubectl get backup …` says not found / "No resources found" | The short name resolves to Longhorn's `backups.longhorn.io` | Use `backups.postgresql.cnpg.io` |

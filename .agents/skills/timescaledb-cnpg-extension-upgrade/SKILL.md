@@ -51,6 +51,16 @@ Whenever you give the user steps to run (upgrade plans, rollbacks, recovery):
    - `rollout_wait <new tag or digest prefix>` (after `flux_apply`) instead of
      looping `pgstate`. It prints `OK` or `STOP` and returns within 30 min.
    - `jobs_verify` instead of `T0=$(jobs_kick …); sleep 300; jobs_check "$T0"`.
+   - `sync_pr` as the **first** command of P1 step 10 (the containers `OLD_VERSION`
+     sync PR), never a bare `gh pr list` with dispatching only as a fallback. The
+     workflow is scheduled only at :23 past the hour, so after a merge the PR usually
+     doesn't exist yet. That happened in both P1s on 2026-12-04, and `N` came back
+     empty, so `gh pr view ""` complained about the current branch. `sync_pr`
+     dispatches the workflow, waits for that run, sets `N`, and prints `OK` only if
+     the PR title names the installed versions. It's safe to repeat. Don't dispatch
+     it earlier, right after the home-ops merge: the workflow reads `main` through
+     raw.githubusercontent.com, which serves a stale copy for up to ~5 min.
+     Steps that use `$N` (checks, merge, release) must run in the same shell.
    - A PR's `mergeStateStatus` of `UNKNOWN` only means GitHub hasn't computed it yet.
      The recovery step is the same query again after ~10 s; it is not a STOP.
    - `pgbackup`, `rehearse`, `gh pr checks N --watch`, `gh run watch --exit-status` and
