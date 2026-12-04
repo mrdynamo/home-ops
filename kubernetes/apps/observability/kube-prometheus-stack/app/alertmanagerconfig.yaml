@@ -32,6 +32,13 @@ spec:
           - name: alertname
             value: HomeAssistantPowercycleK8s04Trigger
             matchType: =
+      # Pushed by the Emby recording post-processor; one-shot, no resolve message.
+      - receiver: all-receivers-no-resolve
+        groupWait: 30s
+        matchers:
+          - name: alertname
+            value: EmbyRecordingInterrupted
+            matchType: =
       - receiver: all-receivers
         matchers:
           - name: alertname
@@ -138,6 +145,50 @@ spec:
         priority: |-
           {{ if eq .Status "firing" }}1{{ else }}0{{ end }}
         sendResolved: true
+        sound: gamelan
+        title: >-
+          [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}
+        ttl: 86400s
+        token:
+          name: *secret
+          key: *pushoverToken
+        userKey:
+          name: *secret
+          key: *pushoverKey
+        url: https://siren.${INTERNAL_SECRET_DOMAIN}/alerts
+        urlTitle: View in Siren
+  # One-shot pushed alerts (e.g. EmbyRecordingInterrupted): their endsAt expiry
+  # is not a real recovery, so never send a resolve message.
+  - name: all-receivers-no-resolve
+    discordConfigs:
+      - apiURL:
+          name: *secret
+          key: *discordKey
+        avatarURL: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/alertmanager.png
+        sendResolved: false
+    pushoverConfigs:
+      - html: true
+        message: |-
+          {{- range .Alerts }}
+            {{- if ne .Annotations.description "" }}
+              {{ .Annotations.description }}
+            {{- else if ne .Annotations.summary "" }}
+              {{ .Annotations.summary }}
+            {{- else if ne .Annotations.message "" }}
+              {{ .Annotations.message }}
+            {{- else }}
+              Alert description not available
+            {{- end }}
+            {{- if gt (len .Labels.SortedPairs) 0 }}
+              <small>
+                {{- range .Labels.SortedPairs }}
+                  <b>{{ .Name }}:</b> {{ .Value }}
+                {{- end }}
+              </small>
+            {{- end }}
+          {{- end }}
+        priority: "1"
+        sendResolved: false
         sound: gamelan
         title: >-
           [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}

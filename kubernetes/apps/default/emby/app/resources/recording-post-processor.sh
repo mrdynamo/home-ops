@@ -17,8 +17,111 @@ readonly THUMB_EXTENSIONS="png jpg jpeg webp"
 # Max mtime gap (seconds) for files to be considered the same recording session.
 readonly MAX_AGE_DIFF=21600
 
+# Interrupted-recording detection. Emby logs "Recording completed" even when the
+# upstream stream drops early, so compare the moment the recording finished with
+# the scheduled program end from Emby's own timer store.
+readonly TIMERS_FILE="${EMBY_TIMERS_FILE:-/config/data/livetv/timers.json}"
+readonly FFPROBE="${EMBY_FFPROBE:-/app/emby/bin/ffprobe}"
+readonly ALERTMANAGER_URL="${ALERTMANAGER_URL:-http://kube-prometheus-stack-alertmanager.observability.svc.cluster.local:9093}"
+# Recordings that stop more than this many seconds before the scheduled end are reported.
+readonly EARLY_END_GRACE=120
+
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] [post-process] $*" | tee -a "$LOG_FILE"; }
 die() { log "ERROR: $*"; exit 1; }
+
+send_interrupted_alert() {
+    local title="$1" path="$2" ended_at="$3" description="$4"
+    local payload
+    payload=$(jq -n \
+        --arg title "$title" \
+        --arg path "$path" \
+        --arg ended_at "$ended_at" \
+        --arg description "$description" \
+        --arg starts "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
+        --arg ends "$(date -u -d '+1 hour' '+%Y-%m-%dT%H:%M:%SZ')" \
+        '[{
+            labels: {
+                alertname: "EmbyRecordingInterrupted",
+                severity: "warning",
+                namespace: "default",
+                job: "emby-dvr",
+                recording: $title,
+                ended_at: $ended_at
+            },
+            annotations: {
+                summary: ("Emby recording stopped early: " + $title),
+                description: $description,
+                path: $path
+            },
+            startsAt: $starts,
+            endsAt: $ends
+        }]')
+    if curl -fsS --max-time 10 -H 'Content-Type: application/json' \
+        -d "$payload" "${ALERTMANAGER_URL}/api/v2/alerts" >/dev/null 2>&1; then
+        log "Health: alert sent to Alertmanager"
+    else
+        log "Health: WARNING — failed to send alert to ${ALERTMANAGER_URL}"
+    fi
+}
+
+# Never fails the post-processing run; any problem just skips the check.
+check_recording_health() {
+    local path="$1" timer
+    if [[ ! -r "$TIMERS_FILE" ]]; then
+        log "Health: $TIMERS_FILE not readable — skipping check"
+        return 0
+    fi
+
+    # Emby rewrites the same RecordingPath when a timer re-fires, so take the latest one.
+    timer=$(jq -c --arg p "$path" \
+        'map(select(.RecordingPath == $p)) | if length == 0 then empty else max_by(.EndDate) end' \
+        "$TIMERS_FILE" 2>/dev/null) || timer=""
+    if [[ -z "$timer" ]]; then
+        log "Health: no active timer for this file — treating as completed on schedule"
+        return 0
+    fi
+
+    local status name episode start_iso end_iso
+    status=$(jq -r '.Status // ""' <<<"$timer")
+    name=$(jq -r '.Name // "Unknown"' <<<"$timer")
+    episode=$(jq -r '.EpisodeTitle // ""' <<<"$timer")
+    start_iso=$(jq -r '.StartDate // ""' <<<"$timer")
+    end_iso=$(jq -r '.EndDate // ""' <<<"$timer")
+
+    if [[ "$status" == "Cancelled" ]]; then
+        log "Health: timer was cancelled — not reporting"
+        return 0
+    fi
+
+    local now end_epoch start_epoch remaining
+    now=$(date +%s)
+    if ! end_epoch=$(date -d "$end_iso" +%s 2>/dev/null) || ! start_epoch=$(date -d "$start_iso" +%s 2>/dev/null); then
+        log "Health: could not parse timer dates (start='$start_iso' end='$end_iso') — skipping check"
+        return 0
+    fi
+    remaining=$(( end_epoch - now ))
+    if (( remaining <= EARLY_END_GRACE )); then
+        log "Health: finished at/after scheduled end — OK"
+        return 0
+    fi
+
+    local title="$name"
+    [[ -n "$episode" && "$episode" != "$name" ]] && title="${name} - ${episode}"
+
+    local captured="unknown"
+    local dur
+    if dur=$(timeout 60 "$FFPROBE" -v error -show_entries format=duration -of csv=p=0 "$path" 2>/dev/null) \
+        && [[ "$dur" =~ ^[0-9]+ ]]; then
+        captured="$(( ${dur%.*} / 60 )) min"
+    fi
+
+    local fmt='+%a %b %-d %-I:%M %p %Z'
+    local description
+    description="Recording of \"${title}\" ended at $(date -d "@${now}" "$fmt"), $(( remaining / 60 )) min before its scheduled end ($(date -d "@${end_epoch}" "$fmt")). Scheduled $(( (end_epoch - start_epoch) / 60 )) min; this segment holds ${captured}. Emby does not resume on its own — start the recording again to capture the rest."
+
+    log "Health: INTERRUPTED — $description"
+    send_interrupted_alert "$title" "$path" "$(date -d "@${now}" '+%Y-%m-%dT%H:%M')" "$description"
+}
 
 stable_key() {
     local stem="$1"
@@ -126,6 +229,9 @@ main() {
     log "Input: $recording_path"
     [[ -f "$recording_path" ]] || die "File not found: $recording_path"
     is_video "$recording_path" || die "Not a recognised video file: $recording_path"
+
+    # Must run before any rename: the timer store references the original path.
+    check_recording_health "$recording_path" || true
 
     local dir file ext stem session_key final_base target_dir
     local recording_date=""
