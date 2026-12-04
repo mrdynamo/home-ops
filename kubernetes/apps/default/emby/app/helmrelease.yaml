@@ -55,10 +55,10 @@ spec:
               capabilities: {drop: ["ALL"]}
             resources:
               requests:
-                cpu: 65m
-                memory: 2473Mi
+                cpu: 23m
+                memory: 1963Mi
               limits:
-                memory: 2473Mi
+                memory: 1963Mi
                 gpu.intel.com/i915: 1 # Request portion of shared iGPU
                 # nvidia.com/gpu.shared: 1 # Request portion of shared GPU
     defaultPodOptions:

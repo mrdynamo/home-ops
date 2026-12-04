@@ -109,10 +109,10 @@ spec:
             #   capabilities: {drop: ["ALL"]}
             resources:
               requests:
-                cpu: 682m
-                memory: 1765Mi
+                cpu: 26m
+                memory: 1361Mi
               limits:
-                memory: 1765Mi
+                memory: 1361Mi
       gotenberg:
         containers:
           app:

@@ -78,11 +78,11 @@ spec:
               capabilities: {drop: ["ALL"]}
             resources:
               requests:
-                cpu: 216m
-                memory: 1927Mi
+                cpu: 10m
+                memory: 1372Mi
               limits:
                 cpu: 1500m
-                memory: 3027Mi
+                memory: 1372Mi
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true

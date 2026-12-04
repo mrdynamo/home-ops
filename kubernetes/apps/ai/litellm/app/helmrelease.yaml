@@ -122,10 +122,10 @@ spec:
                   failureThreshold: 30
             resources:
               requests:
-                cpu: 88m
-                memory: 1536Mi
+                cpu: 658m
+                memory: 1628Mi
               limits:
-                memory: 1536Mi
+                memory: 1628Mi
       prune-prompts:
         type: cronjob
         cronjob:

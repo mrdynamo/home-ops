@@ -101,10 +101,10 @@ spec:
               readiness: *probes
             resources:
               requests:
-                cpu: 426m
-                memory: 1034Mi
+                cpu: 17m
+                memory: 760Mi
               limits:
-                memory: 1034Mi
+                memory: 760Mi
             securityContext: &sc
               readOnlyRootFilesystem: true
               allowPrivilegeEscalation: false
@@ -129,10 +129,10 @@ spec:
             securityContext: *sc
             resources:
               requests:
-                cpu: 2215m
-                memory: 1021Mi
+                cpu: 13m
+                memory: 899Mi
               limits:
-                memory: 1021Mi
+                memory: 899Mi
 
       meilisearch:
         pod:

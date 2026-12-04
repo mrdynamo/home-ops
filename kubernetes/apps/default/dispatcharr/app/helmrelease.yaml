@@ -93,10 +93,10 @@ spec:
               capabilities: {add: ["SYS_NICE"]}
             resources:
               requests:
-                cpu: 911m
-                memory: 2656Mi
+                cpu: 183m
+                memory: 2530Mi
               limits:
-                memory: 2656Mi
+                memory: 2530Mi
                 gpu.intel.com/i915: 1 # Request portion of shared iGPU
                 # nvidia.com/gpu.shared: 1 # Request portion of shared GPU
               # claims:
@@ -111,10 +111,10 @@ spec:
             securityContext: *sc
             resources:
               requests:
-                cpu: 1289m
-                memory: 2437Mi
+                cpu: 559m
+                memory: 2508Mi
               limits:
-                memory: 2437Mi
+                memory: 2508Mi
       backup:
         type: cronjob
         cronjob:
