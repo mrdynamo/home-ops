@@ -94,7 +94,7 @@ spec:
 
       - name: timescaledb_toolkit
         image:
-          reference: ghcr.io/mrdynamo/timescaledb-toolkit:1.30.0@sha256:5df15df6189bc8c0a5fa5de7c5d86c71cf1ee5d9a73f4d0e07651cd081624c57
+          reference: ghcr.io/mrdynamo/timescaledb-toolkit:1.30.0@sha256:c1c8d1c216bd88b937ec003b585663202395cd2a93a6f25a2053d1962c00e8f7
 
   managed:
     roles:
