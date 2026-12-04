@@ -5,6 +5,82 @@ description: 'Upgrade the TimescaleDB or TimescaleDB Toolkit extension version u
 
 # TimescaleDB / Toolkit extension upgrade (CNPG)
 
+The authoritative, current procedure is `docs/cnpg-timescaledb-extension-upgrade.md`
+(classify the PR with §3, check §6, follow P1/P2/P3 in §5, helpers in §4). The
+background below explains why those steps exist.
+
+## How to present steps to the user (mandatory)
+
+Whenever you give the user steps to run (upgrade plans, rollbacks, recovery):
+
+1. **Split blocks only where something has to happen in between.** If commands can run
+   back to back with no intermediate step or check (no output to verify, no manual
+   action, no decision), they **must** share one block, chained with `&&` (so a
+   failure stops the rest), piped, or on separate lines. Start a new block only where
+   the user has to verify output or do something before the next command. A command
+   whose output is checked (**Expect:** / **STOP if:**) ends its block.
+   - Combine, for example: setting variables and the commands that use them, a
+     command and the pipe that filters its output, several read-only lookups whose
+     results are checked together at the end.
+   - Keep apart, for example: two commands that each need their output checked;
+     a check and an action that should only run if the check passed (merge after
+     `rollout_wait`, or the `ALTER` before its verification). Each gets its own step,
+     so a failure is pinned to one label.
+2. **Label every step** with its phase number plus a letter (`1a`, `1b`, `1c`, `2a`, …),
+   so steps stay distinct and the user can name the exact one that failed. Put the
+   label before the block and follow the block with what it should print
+   (**Expect:**) and when to stop (**STOP if:**). **End every command with a comment
+   carrying its label** (`pgbackup pre-timescaledb-2-32-2  # 2e`), so the label shows
+   in the terminal and in shell history next to its output. In a block with several
+   lines, put the comment on the last line, after the closing quote of any multi-line
+   argument (never inside a quoted string or a heredoc). The user's zsh has
+   `interactivecomments` on; in a shell without it, `#` would become an argument. Step `0a` loads the helpers. Say
+   that it must be re-run in every new shell, and point to the step that set any
+   variable a later step uses.
+3. **Verification commands print their result and return on their own.** Never give
+   `while true` loops, `watch`, `kubectl get -w`, `kubectl logs -f`, or anything the
+   user has to stop with Ctrl-C / Ctrl-Z to read the output. Use the guide's
+   self-terminating helpers:
+   - `rollout_wait <new tag or digest prefix>` (after `flux_apply`) instead of
+     looping `pgstate`. It prints `OK` or `STOP` and returns within 30 min.
+   - `jobs_verify` instead of `T0=$(jobs_kick …); sleep 300; jobs_check "$T0"`.
+   - `pgbackup`, `rehearse`, `gh pr checks N --watch`, `gh run watch --exit-status` and
+     `kubectl rollout status --timeout=…` are fine: they wait, then exit by themselves.
+4. **When the user reports an error, a failure, or unexpected output,** always answer
+   with next steps, never with a diagnosis alone. Name the failed step's label, say
+   what the output means (guide §8 Troubleshooting), and give the recovery as new
+   labelled sub-steps of that step in the same format (`2f.1`, `2f.2`, …). End with
+   where to resume (e.g. "then continue at 2g"), or with the rollback (guide §7)
+   when the failure is a STOP.
+
+5. **GitHub actions: give the link and the `gh` command.** Every step that acts on a PR
+   (review, approve, merge, update the branch, resolve a review thread, watch checks)
+   includes the PR's full GitHub URL
+   (`https://github.com/mrdynamo/home-ops/pull/N`, `https://github.com/mrdynamo/containers/pull/N`)
+   **and** the equivalent `gh` command. The user runs the `gh` command (always for
+   merges); the link is for reviewing in the browser.
+   - **Release notes:** use a `gh` command when one can show them, for example
+     `gh release view 2.32.2 -R timescale/timescaledb`, or
+     `gh pr view N -R mrdynamo/home-ops` for the release notes Renovate puts in its PR
+     body. Give a link (`https://github.com/<owner>/<repo>/releases/tag/<tag>`) only
+     when `gh` can't show them.
+
+Example:
+
+**2a.** Merge the bridge PR. Review: https://github.com/mrdynamo/home-ops/pull/4215
+```sh
+gh pr merge 4215 -R mrdynamo/home-ops --squash  # 2a
+```
+**Expect:** `✓ Squashed and merged pull request mrdynamo/home-ops#4215`.
+**STOP if:** it is refused (not `APPROVED` / `CLEAN`): check with `gh pr view 4215 -R mrdynamo/home-ops --json reviewDecision,mergeStateStatus`.
+
+**2c.** Wait for the rollout:
+```sh
+rollout_wait 2.32.2  # 2c
+```
+**Expect:** both instances list `timescaledb-bridge:2.32.2@…`, then `OK    rollout complete`.
+**STOP if:** it prints `STOP` (go to guide §7, before the `ALTER`).
+
 Image build sources live in `home-operations/containers`:
 `apps/timescaledb-bridge/` (core `timescaledb`, needs a bridge) and
 `apps/timescaledb-toolkit/` (`timescaledb_toolkit`, no bridge needed).

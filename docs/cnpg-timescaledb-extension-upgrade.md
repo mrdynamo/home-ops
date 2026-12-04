@@ -119,6 +119,9 @@ jobs_check() {
             where finish_time > '$1' order by finish_time"
 }
 
+# jobs_kick + 5 min wait + jobs_check as ONE command (for step lists that allow one command per block).
+jobs_verify() { local t0; t0=$(jobs_kick | head -1) || return 1; echo "T0=$t0; waiting 300 s for the scheduler..."; sleep 300; jobs_check "$t0"; }
+
 # Production's cluster.yaml (home-ops main, or another branch, e.g. a PR's head branch).
 # Through the API, not raw.githubusercontent.com: the raw CDN serves a stale copy for up to ~5 min after a merge.
 cluster_yaml() { gh api -H 'Accept: application/vnd.github.raw' "repos/mrdynamo/home-ops/contents/kubernetes/apps/database/cloudnative-pg/cluster/cluster.yaml?ref=${1:-main}"; }
@@ -217,6 +220,28 @@ EOF
 # Apply home-ops main now instead of waiting for the Flux interval.
 flux_apply() { flux reconcile kustomization cloudnative-pg-clusters -n database --with-source; }
 
+# Wait (max 30 min) until every instance runs exactly the images of the live Cluster spec and the phase is healthy,
+# then print pgstate and OK, or STOP. Ends on its own (no Ctrl-C). Run after flux_apply. Optional $1: a string the
+# live spec must contain (e.g. the new tag "2.32.2"), so it cannot report OK on a spec Flux has not applied yet.
+rollout_wait() {
+  local want have n i p ok
+  want=$(kubectl -n database get cluster postgres -o jsonpath='{.spec.imageName}{" "}{.spec.postgresql.extensions[*].image.reference}' | tr -s ' ' '\n' | grep . | sort | paste -sd' ')
+  if [ -n "$1" ] && ! printf '%s' "$want" | grep -qF -- "$1"; then echo "STOP  live Cluster spec does not contain '$1' (run flux_apply first): $want"; return 1; fi
+  n=$(kubectl -n database get cluster postgres -o jsonpath='{.spec.instances}')
+  for i in $(seq 1 120); do
+    ok=0
+    for p in $(kubectl -n database get pod -l cnpg.io/cluster=postgres,cnpg.io/podRole=instance -o name); do
+      have=$(kubectl -n database get "$p" -o jsonpath='{.spec.containers[?(@.name=="postgres")].image}{" "}{.spec.volumes[*].image.reference}' | tr -s ' ' '\n' | grep . | sort | paste -sd' ')
+      [ "$have" = "$want" ] && ok=$((ok + 1))
+    done
+    if [ "$ok" -eq "$n" ] && [ "$(kubectl -n database get cluster postgres -o jsonpath='{.status.phase}')" = "Cluster in healthy state" ]; then
+      pgstate; echo "OK    rollout complete: $n/$n instances on the spec images, cluster healthy"; return 0
+    fi
+    echo "waiting: $ok/$n instances on the spec images ($(date +%T))"; sleep 15
+  done
+  pgstate; echo "STOP  rollout not complete after 30 min"; return 1
+}
+
 # After a timescaledb ALTER: end the other client sessions in the tracearr database. They still hold the old
 # library and would FATAL on their next query; ending them now makes PgBouncer (session mode, idle server
 # connections kept 300 s) drop them before it can hand one to the restarted Tracearr.
@@ -235,7 +260,7 @@ kubectl -n database get cluster postgres -o jsonpath='{range .status.conditions[
 extver; pending_alter                                                                                                                # pending_alter: OK, OK
 ```
 
-**Rolling out** a home-ops merge: run `flux_apply`, then repeat `pgstate` (for example `while true; do clear; pgstate; sleep 15; done`, Ctrl-C to stop) until **both** instances list the new references and the phase is `Cluster in healthy state`. CNPG restarts the replica first, then switches over: a few seconds without writes for every app on the cluster. The other instance stays primary afterwards (`PRIMARY` follows it). Prefer a quiet moment, and keep clear of the nightly `ScheduledBackup` (00:00 UTC).
+**Rolling out** a home-ops merge: run `flux_apply`, then `rollout_wait <new tag or digest prefix>`. It returns by itself, printing `OK` once **both** instances list the new references and the phase is `Cluster in healthy state`, or `STOP` after 30 min. CNPG restarts the replica first, then switches over: a few seconds without writes for every app on the cluster. The other instance stays primary afterwards (`PRIMARY` follows it). Prefer a quiet moment, and keep clear of the nightly `ScheduledBackup` (00:00 UTC).
 
 **Time budget:** each backup takes ~20 min, each job check 5 min, each containers Release a few minutes. A full toolkit P1 + TimescaleDB P1 + PostgreSQL P3 run took ~3.5 h (2026-11-24).
 
@@ -260,7 +285,7 @@ Notation: `EXT` is `timescaledb` or `timescaledb_toolkit`; `APP` is `timescaledb
    ```
    - For **timescaledb**: STOP unless `timescaledb-OLD.so`, `timescaledb-tsl-OLD.so`, `timescaledb-NEW.so`, `timescaledb-tsl-NEW.so` and `timescaledb.so` are listed and the update script exists. Then:
      ```sh
-     T0=$(jobs_kick | head -1); sleep 300; jobs_check "$T0"                # every row ran_since_t0 = t, no errors
+     jobs_verify                                                    # every row ran_since_t0 = t, no errors
      ```
    - For **timescaledb_toolkit**: STOP unless `timescaledb_toolkit-OLD.so` and `timescaledb_toolkit-NEW.so` are listed and the update script exists. Then:
      ```sh
@@ -278,7 +303,7 @@ Notation: `EXT` is `timescaledb` or `timescaledb_toolkit`; `APP` is `timescaledb
    ```sh
    extver                                                                    # EXT=NEW
    pending_alter                                                             # OK, OK
-   T0=$(jobs_kick | head -1); sleep 300; jobs_check "$T0"                    # every row ran_since_t0 = t, no errors
+   jobs_verify                                                        # every row ran_since_t0 = t, no errors
    ```
    For **timescaledb_toolkit**, also repeat the `approx_percentile` query from step 6 (`t`, now on NEW). For **timescaledb**, check Tracearr came back cleanly: `kubectl -n default logs deploy/tracearr --since=10m | grep -iE 'error|fatal'` shows only the cut-off errors from just before its restart.
 9. **Record:** update §6 (production state) in this file.
@@ -291,7 +316,7 @@ A home-ops PR that changes only a digest. Typical causes: an `OLD_VERSION` sync,
 1. **Preconditions:** pre-flight passes (`pending_alter` OK for both: required, because the rebuild may drop a library a pending `ALTER` would still need); `runtime_check BRANCH` prints `OK` for the changed image. **If it prints `STOP` (the image was built for another PostgreSQL minor), this PR belongs to P3: do not merge it alone.**
 2. **Rehearse** (extension images only): `rehearse APP REF` must succeed.
 3. **Deploy:** merge, roll out.
-4. **Verify:** `extver` unchanged; `T0=$(jobs_kick | head -1); sleep 300; jobs_check "$T0"` passes. No `ALTER`, no backup required.
+4. **Verify:** `extver` unchanged; `jobs_verify` passes. No `ALTER`, no backup required.
 
 ### P3: PostgreSQL minor upgrade (e.g. 18.6 → 18.7)
 
@@ -341,7 +366,7 @@ The runtime change and the extension images rebuilt for the new minor go to prod
    extver                                                                    # X.Y | extension versions unchanged
    pending_alter                                                             # OK, OK
    runtime_check main                                                        # OK, OK
-   T0=$(jobs_kick | head -1); sleep 300; jobs_check "$T0"                    # every row ran_since_t0 = t, no errors
+   jobs_verify                                                        # every row ran_since_t0 = t, no errors
    psqlp -At -c "select approx_percentile(0.5, percentile_agg(x::float8)) between 400 and 600 from generate_series(1,1000) x"   # t
    ```
    No `ALTER`: extension versions do not change.
