@@ -338,7 +338,7 @@ Notation: `EXT` is `timescaledb` or `timescaledb_toolkit`; `APP` is `timescaledb
    ```
    For **timescaledb_toolkit**, also repeat the `approx_percentile` query from step 6 (`t`, now on NEW). For **timescaledb**, check Tracearr came back cleanly: `kubectl -n default logs deploy/tracearr --since=10m | grep -iE 'error|fatal'` shows only the cut-off errors from just before its restart.
 9. **Record:** update §6 (production state) in this file.
-10. **Sync `OLD_VERSION`** in containers. **Always start with `sync_pr`**: don't just look for the PR. The workflow runs only at :23 past the hour, so a merge after :23 leaves no PR for up to an hour (it happened in both P1s on 2026-12-04). `sync_pr` dispatches the workflow, waits for that run, sets `N`, and prints `OK` only if the PR title `OLD_VERSION = production (…)` names exactly the versions `extver` shows. Merge it **only now**, after step 8 passed, and once its checks pass (`gh pr checks N -R mrdynamo/containers --watch`, then `gh pr merge N -R mrdynamo/containers --squash`); wait for its `Release` run (`gh run list -R mrdynamo/containers -w release.yaml -L3`). The Release republishes `APP:NEW` without the OLD library. Renovate then offers that as a home-ops **digest-only** PR: P2, optional (it changes nothing functionally). If a P3 comes next, leave it open: P3 deploys a newer build of the same tag, and Renovate autocloses the digest PR when the P3 merges.
+10. **Sync `OLD_VERSION`** in containers. **Always start with `sync_pr`**: don't just look for the PR. The workflow runs only at :23 past the hour, so a merge after :23 leaves no PR for up to an hour (it happened in both P1s on 2026-12-04). `sync_pr` dispatches the workflow, waits for that run, sets `N`, and prints `OK` only if the PR title `OLD_VERSION = production (…)` names exactly the versions `extver` shows. Merge it **only now**, after step 8 passed, and once its checks pass (`gh pr checks N -R mrdynamo/containers --watch`, then `gh pr merge N -R mrdynamo/containers --squash`); wait for its `Release` run (`gh run list -R mrdynamo/containers -w release.yaml -L3`). The Release republishes `APP:NEW` without the OLD library. Renovate then offers that as a home-ops **digest-only** PR. **Close it** with a comment saying why. The pinned P1 build already has NEW's library, so merging would only restart the cluster. The AI reviewer may already have approved it, so a single merge would roll it out. Closing ignores only that one digest change: the next rebuild, version bump or P3 moves the digest anyway. Nothing prunes old GHCR versions, so the pinned digest stays pullable.
 
 ### P2: extension (or runtime OS) rebuild, same version
 
@@ -421,19 +421,27 @@ The runtime change and the extension images rebuilt for the new minor go to prod
 
 ## 6. Current state and compatibility notes
 
-**Production (2026-11-24):** PostgreSQL **18.7** (`18.7-standard-trixie@sha256:1abcfd1c…`), timescaledb **2.32.1** (`timescaledb-bridge:2.32.1@sha256:72167b29…`), timescaledb_toolkit **1.28.0** (`timescaledb-toolkit:1.28.0@sha256:55457da8…`). Both images are built for `18.7-standard-trixie@sha256:1abcfd1c…` (`runtime_check main`: `OK`, `OK`) and carry only their own version's library (containers `OLD_VERSION` = `VERSION` for both apps).
+**Production (2026-12-04):** PostgreSQL **18.7** (`18.7-standard-trixie@sha256:642f8994…`), timescaledb **2.32.2** (`timescaledb-bridge:2.32.2@sha256:2fad125c…`), timescaledb_toolkit **1.30.0** (`timescaledb-toolkit:1.30.0@sha256:5df15df6…`). Both images are built for `18.7-standard-trixie@sha256:642f8994…` (`runtime_check main`: `OK`, `OK`). The pinned digests are the P1 builds, which still carry the previous library too (`timescaledb-2.32.1`, `timescaledb_toolkit-1.28.0`). That's harmless. Containers `OLD_VERSION` = `VERSION` for both apps (syncs #43, #45), so the registry's current builds of these tags carry only their own library; the home-ops digest PRs for them (#4259, #4261) were closed on purpose (see P1 step 10).
 
 **Pending:** nothing. Home-ops #4054 (PostgreSQL 19.0) is a major upgrade: out of scope (rule 9), do not merge.
 
-**Last run (2026-11-24), for reference:**
+**Last run (2026-12-04), for reference:**
 
 | Step | PRs | Backup |
 |---|---|---|
-| toolkit 1.25.0 → 1.28.0 (P1) | home-ops #4002; containers `OLD_VERSION` sync #31 | `pre-timescaledb-toolkit-1-28-0` |
-| timescaledb 2.29.2 → 2.32.1 (P1) | home-ops #4036; containers `OLD_VERSION` sync #32 | `pre-timescaledb-2-32-1` |
-| PostgreSQL 18.6 → 18.7 (P3) | containers #19 (bridge), #20 (toolkit); home-ops #3931 with both rebuilt references; digest PRs #4116, #4119 autoclosed | `pre-pg-18-7` |
+| Runtime 18.7 digest `1abcfd1c` → `642f8994` (P2) | home-ops #4197 (also the minimal image for the litellm and dispatcharr jobs) | none |
+| timescaledb 2.32.1 → 2.32.2 (P1) | home-ops #4215; containers `OLD_VERSION` sync #43 | `pre-timescaledb-2-32-2` |
+| toolkit 1.28.0 → 1.30.0 (P1, 1.29.0 skipped) | containers #44 (`libicu-dev`, see below), #42 (1.30.0 build); home-ops #4162; containers `OLD_VERSION` sync #45 | `pre-timescaledb-toolkit-1-30-0` |
 
-Before it: both new images were listed from the registry and contained the OLD and NEW libraries and the `OLD--NEW` update script. All chunks, hypertables and Tracearr jobs are owned by `tracearr` (TimescaleDB 2.32.0 #10993 requires chunk ownership). No function referenced a library other than the installed versions and the loader (`$libdir/timescaledb`). After it: functions reference `timescaledb-2.32.1` (184), `timescaledb_toolkit-1.28.0` (975) and the loader (3); the pods mount only those libraries.
+Lessons from that run, now in the procedures:
+
+- Start the sync workflow on demand with `sync_pr` (P1 step 10).
+- Renovate only moves an open extension PR to a newer version on its next run. Tick the PR's rebase/retry checkbox to trigger that run.
+- The AI reviewer's blocker on #4215 only asked for the rehearsal: resolve the thread and re-run the reviewer.
+
+After it, functions reference `timescaledb-2.32.2` (184), `timescaledb_toolkit-1.30.0` (976) and the loader (3). All 9 Tracearr jobs are `Success`, with 0 failures.
+
+**Run before that (2026-11-24):** toolkit 1.25.0 → 1.28.0 (home-ops #4002, sync #31), timescaledb 2.29.2 → 2.32.1 (home-ops #4036, sync #32), PostgreSQL 18.6 → 18.7 (P3: containers #19, #20; home-ops #3931). Chunks, hypertables and Tracearr jobs are all owned by `tracearr` (TimescaleDB 2.32.0 #10993 requires chunk ownership).
 
 **Compatibility notes:**
 
@@ -446,6 +454,8 @@ Before it: both new images were listed from the registry and contained the OLD a
 | TimescaleDB 2.31.0, 2.32.0 loader changes | Take effect only after a PostgreSQL restart: the P1 rollout restarts both instances before the `ALTER` | 2.31.0 / 2.32.0 notes |
 | timescaledb_toolkit `1.27.0` tag | Broken upstream tag (`-dev` crate version); use `1.27.0+p2`. The build forces the clean version anyway. | upstream tag diff |
 | timescaledb_toolkit 1.28.0 | No PostgreSQL 18 notes (drops PostgreSQL 15 builds only); direct update script from 1.25.0 | 1.28.0 notes |
+| timescaledb_toolkit ≥ 1.30.0 (pgrx ≥ 0.19.5) | The build needs the ICU headers (`unicode/ucol.h`): `libicu-dev` in the toolkit Dockerfile (containers #44; the bridge already had it). Without it, the build fails and Renovate's VERSION PR stays red. 1.29.0 and 1.30.0 both have a direct update script from 1.28.0. | containers #42 build log, 1.30.0 notes |
+| TimescaleDB 2.32.2 | Bug fixes only. #11213 (blocks jobs owned by superusers) doesn't apply: all jobs are owned by `tracearr`, which isn't a superuser. #11020 adds `NOT NULL NOT VALID` constraints to the cagg materialization hypertables (catalog only). | 2.32.2 notes |
 | PostgreSQL 18.7 C-extension ABI (CVE-2026-6460) | Requires C extensions rebuilt for 18.7: P3's rebuilds | 18.7 release notes |
 | PostgreSQL 18.7 post-update steps | None apply to this cluster (checked 2026-11-17 and again 2026-11-24 after the upgrade on all 10 databases, with the P3 step 9 query) | 18.7 announcement, "Updating" |
 
