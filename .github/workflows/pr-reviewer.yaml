@@ -298,19 +298,25 @@ jobs:
           # model reads a relevant skill on demand (e.g. the CNPG/TimescaleDB
           # upgrade procedure). Grants no tools.
           repository-skills: 'true'
-          # TEMPORARY, until this upstream issue is fixed and released:
-          # https://github.com/misospace/pr-reviewer-action/issues/1763
-          # Since v3.9.0, Renovate image/chart bumps carry three upstream-evidence
-          # must_checks (provenance, release delta, advisories) that can
-          # never settle for images or charts: the action has no dependency
-          # scope for them, so even a correct `satisfied` folds to
-          # `unresolved` (receipt-absent). That withholds the native APPROVE
-          # on every clean image/chart bump, and the renovate-pr-reviews
-          # ruleset needs an approval. `false` drops ALL must_check rows
-          # (including the k8s_manifest cluster-version / resource-limit
-          # checks). Blocker/major findings still force request_changes.
-          # Remove this once a release fixes #1763.
-          validate-required-checks: 'false'
+          # Validate the verdict against the classifier's must_check rows
+          # (the action default, spelled out). v3.11.0 (#1763 / #1782) parses
+          # container images and OCI charts into the trusted dependency scope,
+          # so the provenance / release-delta / advisory rows on app-template
+          # image bumps and inline-OCIRepository chart bumps can now settle
+          # once the reviewer fetches the registry page, the new version's
+          # notes and the advisories.
+          #
+          # Known gap: the scope parser covers npm, images and OCI charts only.
+          # Renovate bumps of GitHub Actions, mise/aqua tools, github-release
+          # pins, Talos/Kubernetes versions and HelmRepository charts
+          # (agones, intel-device-plugins, nvidia-k8s-device-plugin) get an
+          # empty scope, so their evidence rows stay `unresolved`
+          # (receipt-absent). Those PRs publish COMMENT/incomplete, never
+          # request_changes, and need a manual approval for the
+          # renovate-pr-reviews ruleset. `false` would restore auto-approval
+          # for them, but it drops ALL must_check rows (including the
+          # k8s_manifest cluster-version / resource-limit checks).
+          validate-required-checks: 'auto'
           # A tool-harness failure (or every executed tool call failing, or
           # fewer than one successful call) forces request_changes. This does
           # not depend on validate-required-checks.
