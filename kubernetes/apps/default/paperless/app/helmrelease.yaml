@@ -110,9 +110,9 @@ spec:
             resources:
               requests:
                 cpu: 26m
-                memory: 1361Mi
+                memory: 1765Mi
               limits:
-                memory: 1361Mi
+                memory: 1765Mi
       gotenberg:
         containers:
           app:
