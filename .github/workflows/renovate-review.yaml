@@ -47,7 +47,7 @@ jobs:
           grep -q 'minimax-m3' /tmp/litellm-models.json
 
       - name: Claude Code Action
-        uses: anthropics/claude-code-action@79726e053e92242dd7646f03bbe761ca2a2a6aa6 # v1.0.293
+        uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1.0.294
         env:
           ANTHROPIC_BASE_URL: "http://litellm.ai.svc:4000"
         with:
