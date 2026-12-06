@@ -298,25 +298,28 @@ jobs:
           # model reads a relevant skill on demand (e.g. the CNPG/TimescaleDB
           # upgrade procedure). Grants no tools.
           repository-skills: 'true'
-          # Validate the verdict against the classifier's must_check rows
-          # (the action default, spelled out). v3.11.0 (#1763 / #1782) parses
-          # container images and OCI charts into the trusted dependency scope,
-          # so the provenance / release-delta / advisory rows on app-template
-          # image bumps and inline-OCIRepository chart bumps can now settle
-          # once the reviewer fetches the registry page, the new version's
-          # notes and the advisories.
+          # TEMPORARY: off until upstream settles image evidence rows organically
+          # (issue TBD; follow-up to #1763 / #1782).
           #
-          # Known gap: the scope parser covers npm, images and OCI charts only.
-          # Renovate bumps of GitHub Actions, mise/aqua tools, github-release
-          # pins, Talos/Kubernetes versions and HelmRepository charts
-          # (agones, intel-device-plugins, nvidia-k8s-device-plugin) get an
-          # empty scope, so their evidence rows stay `unresolved`
-          # (receipt-absent). Those PRs publish COMMENT/incomplete, never
-          # request_changes, and need a manual approval for the
-          # renovate-pr-reviews ruleset. `false` would restore auto-approval
-          # for them, but it drops ALL must_check rows (including the
-          # k8s_manifest cluster-version / resource-limit checks).
-          validate-required-checks: 'auto'
+          # Only renovate_image_update PRs get the three upstream-evidence
+          # must_checks (provenance, release delta, advisories); chart, mise
+          # and Actions bumps get none. v3.11 parses the image identity, but
+          # the rows settle only from URL-matched receipts: provenance needs a
+          # web_fetch of the registry page itself (e.g. https://ghcr.io/<path>,
+          # whose redirect establishes the source repo), release-delta and
+          # advisory receipts count only on that mapped repo, and an advisory
+          # URL/query must carry both versions. The model is never told this,
+          # so adequate reviews (e.g. #4274) still fold to unresolved and the
+          # native APPROVE the renovate-pr-reviews ruleset needs is withheld.
+          # Docker Hub images without a `source` field and images in job.yaml /
+          # CR manifests can never settle.
+          #
+          # `false` drops ALL must_check rows: the image evidence rows, the
+          # k8s_manifest cluster-version / resource-limit checks, "unmet"
+          # escalation to request_changes, and the 4-call dependency-evidence
+          # tool reservation. Findings, CI, cosign blockers and tool-failure
+          # enforcement still apply. Re-test with 'auto' once fixed upstream.
+          validate-required-checks: 'false'
           # A tool-harness failure (or every executed tool call failing, or
           # fewer than one successful call) forces request_changes. This does
           # not depend on validate-required-checks.
