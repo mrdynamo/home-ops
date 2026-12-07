@@ -10,8 +10,8 @@ spec:
     spec:
       url: oci://ghcr.io/home-operations/charts-mirror/trivy-operator
       ref:
-        tag: 0.38.1
-        digest: sha256:1f4f7e03528d1751892d03058df1403879d90d3f79988d3e67aedcedce77f981
+        tag: 0.39.0
+        digest: sha256:460c1919d5b5d1ce9530176ac90333317814bc8ae0b029b09acdb00afbb5f25c
       verify:
         provider: cosign
         matchOIDCIdentity:
