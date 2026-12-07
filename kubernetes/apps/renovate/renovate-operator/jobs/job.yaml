@@ -40,7 +40,7 @@ spec:
             "password": "$(DOCKERHUB_TOKEN)"
           }
         ]
-  image: ghcr.io/renovatebot/renovate:45.19.0@sha256:b67ab160f2a7644924de421240ab488f04d827b8fd2ebe56b5c0043755026bf4
+  image: ghcr.io/renovatebot/renovate:45.20.1@sha256:8c90c1ab6e1026a6f5565c0f06dc802c956315e336ae79b2a8fc286a553fac64
   parallelism: 5
   resources:
     requests:
