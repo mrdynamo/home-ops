@@ -1,0 +1,44 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cert-manager.io/certificate_v1.json
+# Signs the client certificates apps present to their Dragonfly instance
+# (components/dragonfly/mtls). Dragonfly only checks the chain, not the name.
+# No nameConstraints: empty `excluded` lists emit no extension at all (checked
+# on postgres-client-ca), so they'd only look like a restriction. The public cert
+# reaches every namespace as the `dragonfly-client-ca` Secret through the
+# trust-manager Bundle of the same name; the keypair Secret keeps a different
+# name (-cert) so the Bundle's target never lands on top of it.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: dragonfly-client-ca
+spec:
+  isCA: true
+  commonName: Dragonfly Authentication Certificate Authority
+  subject:
+    countries:
+      - USA
+    organizations:
+      - homelab-cluster
+  usages:
+    - cert sign
+    - crl sign
+  duration: 87660h # 10 years
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    encoding: PKCS8
+    rotationPolicy: Never
+  issuerRef:
+    name: selfsigned
+    kind: ClusterIssuer
+    group: cert-manager.io
+  secretName: dragonfly-client-ca-cert
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cert-manager.io/clusterissuer_v1.json
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: dragonfly-client-ca
+spec:
+  ca:
+    secretName: dragonfly-client-ca-cert
