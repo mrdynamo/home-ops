@@ -59,7 +59,7 @@ spec:
                   echo "waiting for mariadb"
                   sleep 2
                 done
-                until nc -z dragonfly.database.svc 6379; do
+                until nc -z invoiceninja-dragonfly.${NAMESPACE}.svc 6379; do
                   echo "waiting for redis"
                   sleep 2
                 done
@@ -98,10 +98,15 @@ spec:
               CACHE_DRIVER: redis
               QUEUE_CONNECTION: redis
               SESSION_DRIVER: redis
-              REDIS_HOST: dragonfly.database.svc
+              REDIS_HOST: "{{ .Release.Name }}-dragonfly.{{ .Release.Namespace }}.svc"
               REDIS_PORT: "6379"
-              REDIS_DB: "6"
-              REDIS_CACHE_DB: "7"
+              REDIS_DB: "0"
+              REDIS_CACHE_DB: "1"
+              REDIS_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: "{{ .Release.Name }}-dragonfly-secret"
+                    key: password
               FILESYSTEM_DISK: debian_docker
               DB_CONNECTION: mysql
               DB_HOST: "{{ .Release.Name }}-mariadb"

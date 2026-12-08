@@ -43,13 +43,17 @@ spec:
   components:
     - ../../../../components/dragonfly
   dependsOn:
+    - name: dragonfly-operator
+      namespace: database
     - name: renovate-operator
   interval: 1h
   path: ./kubernetes/apps/renovate/renovate-operator/jobs
   postBuild:
     substitute:
       APP: *app
-      REDIS_INDEX: "3"
+      NAMESPACE: *namespace
+      # renovate's lookup cache held most of the shared instance's ~88MB
+      DRAGONFLY_MEMORY: 256Mi
   prune: true
   sourceRef:
     kind: GitRepository

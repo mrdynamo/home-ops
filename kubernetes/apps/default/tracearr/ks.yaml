@@ -13,6 +13,8 @@ spec:
     - ../../../../components/database
     - ../../../../components/dragonfly
   dependsOn:
+    - name: dragonfly-operator
+      namespace: database
     - name: longhorn
       namespace: storage
   interval: 1h
@@ -20,8 +22,8 @@ spec:
   postBuild:
     substitute:
       APP: *app
+      NAMESPACE: *namespace
       DATABASE_EXTENSIONS: '[{"name":"timescaledb"},{"name":"timescaledb_toolkit"}]'
-      REDIS_INDEX: "9"
     substituteFrom:
       - name: cluster-secrets
         kind: Secret

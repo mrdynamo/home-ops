@@ -609,6 +609,7 @@ router_settings:
   routing_strategy: simple-shuffle
   redis_host: os.environ/REDIS_HOST
   redis_port: os.environ/REDIS_PORT
+  redis_password: os.environ/REDIS_PASSWORD
   # Required for per-user OAuth tokens: one expired `sk-ant-oat01` would
   # otherwise cooldown the deployment and surface 429s for everyone else.
   disable_cooldowns: true
@@ -639,6 +640,7 @@ litellm_settings:
     type: redis
     host: os.environ/REDIS_HOST
     port: os.environ/REDIS_PORT
+    password: os.environ/REDIS_PASSWORD
   drop_params: false
   set_verbose: false
 

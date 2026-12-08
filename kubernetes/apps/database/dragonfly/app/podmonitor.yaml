@@ -7,10 +7,15 @@ metadata:
   labels:
     metrics: *app
 spec:
+  # every instance lives next to its app (components/dragonfly); scrape them all
+  # from here so the chart's Grafana dashboard covers each one
+  namespaceSelector:
+    any: true
   selector:
     matchLabels:
-      app: *app
+      app.kubernetes.io/name: dragonfly
+      app.kubernetes.io/part-of: dragonfly
   podTargetLabels:
     - app
   podMetricsEndpoints:
-  - port: admin
+    - port: admin

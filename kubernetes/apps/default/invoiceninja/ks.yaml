@@ -11,8 +11,10 @@ spec:
       app.kubernetes.io/name: *app
   components:
     - ../../../../components/volsync
-    - ../../../../components/dragonfly
+    - ../../../../components/dragonfly/snapshot
   dependsOn:
+    - name: dragonfly-operator
+      namespace: database
     - name: longhorn
       namespace: storage
     # The MariaDB datadir claim is created (and backed up) here.
@@ -23,7 +25,7 @@ spec:
   postBuild:
     substitute:
       APP: *app
-      REDIS_INDEX: "6"
+      NAMESPACE: *namespace
       VOLSYNC_CAPACITY: 1Gi
       VOLSYNC_SCHEDULE: 0 17 * * 3  # Cron in UTC (CST: -6, CST: -5)
     substituteFrom:
