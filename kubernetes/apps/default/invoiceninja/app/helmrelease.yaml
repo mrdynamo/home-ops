@@ -59,7 +59,7 @@ spec:
                   echo "waiting for mariadb"
                   sleep 2
                 done
-                until nc -z invoiceninja-dragonfly 6379; do
+                until nc -z invoiceninja-dragonfly.${NAMESPACE}.svc 6379; do
                   echo "waiting for redis"
                   sleep 2
                 done
@@ -98,7 +98,7 @@ spec:
               CACHE_DRIVER: redis
               QUEUE_CONNECTION: redis
               SESSION_DRIVER: redis
-              REDIS_HOST: "{{ .Release.Name }}-dragonfly"
+              REDIS_HOST: "{{ .Release.Name }}-dragonfly.{{ .Release.Namespace }}.svc"
               REDIS_PORT: "6379"
               REDIS_DB: "0"
               REDIS_CACHE_DB: "1"

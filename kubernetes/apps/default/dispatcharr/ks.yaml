@@ -24,6 +24,7 @@ spec:
   postBuild:
     substitute:
       APP: *app
+      NAMESPACE: *namespace
       VOLSYNC_CAPACITY: 2Gi
       VOLSYNC_SCHEDULE: 0 15 * * 5	  # Cron in UTC (CST: -6, CST: -5)
     substituteFrom:

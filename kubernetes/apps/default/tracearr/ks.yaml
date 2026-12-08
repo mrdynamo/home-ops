@@ -22,6 +22,7 @@ spec:
   postBuild:
     substitute:
       APP: *app
+      NAMESPACE: *namespace
       DATABASE_EXTENSIONS: '[{"name":"timescaledb"},{"name":"timescaledb_toolkit"}]'
     substituteFrom:
       - name: cluster-secrets

@@ -57,7 +57,7 @@ spec:
               POSTGRES_SSL_CERT: /var/run/secrets/postgresql/tls.crt
               POSTGRES_SSL_KEY: /var/run/secrets/postgresql/tls.key
               ## Redis configuration for modular deployment
-              REDIS_HOST: "{{ .Release.Name }}-dragonfly"
+              REDIS_HOST: "{{ .Release.Name }}-dragonfly.{{ .Release.Namespace }}.svc"
               REDIS_PORT: 6379
               REDIS_DB: 0
               REDIS_PASSWORD:

@@ -90,7 +90,7 @@ spec:
               PGSSLKEY: /var/run/secrets/postgresql/tls.key
               PGSSLROOTCERT: /var/run/secrets/root-ca/ca.crt
               ## Redis Settings
-              REDIS_HOST: "{{ .Release.Name }}-dragonfly.ai.svc"
+              REDIS_HOST: "{{ .Release.Name }}-dragonfly.{{ .Release.Namespace }}.svc"
               REDIS_PORT: "6379"
               REDIS_PASSWORD:
                 valueFrom:
