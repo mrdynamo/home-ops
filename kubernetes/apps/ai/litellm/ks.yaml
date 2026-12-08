@@ -21,7 +21,7 @@ spec:
   components:
     # - ../../../../components/volsync
     - ../../../../components/database
-    - ../../../../components/dragonfly
+    - ../../../../components/dragonfly/snapshot
   interval: 1h
   path: ./kubernetes/apps/ai/litellm/app
   postBuild:

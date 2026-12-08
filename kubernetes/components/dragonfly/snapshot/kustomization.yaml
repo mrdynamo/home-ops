@@ -1,0 +1,49 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# Drop-in replacement for components/dragonfly that also persists the instance
+# to a PVC. List one or the other in the Flux Kustomization, never both (the
+# build fails with a duplicate Dragonfly id if you do).
+#
+# With a snapshot volume the operator points --dir at it, so the dump Dragonfly
+# writes on graceful shutdown lands there too: planned restarts (drains, Talos
+# reboots, image updates) lose nothing, and the cron only bounds what a crash or
+# OOM kill can lose.
+#
+# The operator doesn't add a snapshot volume to an instance that already exists:
+# switching a running app to this component means deleting its Dragonfly once.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+components:
+  # not ../ : kustomize treats the parent of this directory as a cycle
+  - ../manual
+  - ../patch
+patches:
+  - target:
+      group: dragonflydb.io
+      kind: Dragonfly
+    patch: |-
+      apiVersion: dragonflydb.io/v1alpha1
+      kind: Dragonfly
+      metadata:
+        name: not-used
+      spec:
+        snapshot:
+          # Not a ${VAR}: kustomize re-emits the substitution placeholder
+          # unquoted, and a schedule starting with * then parses as a YAML alias
+          cron: "*/5 * * * *"
+          persistentVolumeClaimSpec:
+            accessModes: ["ReadWriteOnce"]
+            # 2 replicas: the only class that keeps the data and still lets the
+            # instance reschedule while a node reboots (longhorn-single and
+            # openebs-hostpath pin it to the node holding the data)
+            storageClassName: longhorn-fast
+            resources:
+              requests:
+                # A dump can't outgrow the dataset, and the dataset can't outgrow
+                # DRAGONFLY_MEMORY (128Mi default): 2x leaves room for the new dump
+                # beside the old one. Keep it at 2x DRAGONFLY_MEMORY if raising
+                # either. Longhorn is thin-provisioned, so disk use is the dump
+                # itself; the request only counts against scheduling headroom.
+                # The STS volume template is immutable: resizing a live instance
+                # means editing its PVC.
+                storage: ${DRAGONFLY_SNAPSHOT_SIZE:=256Mi}
