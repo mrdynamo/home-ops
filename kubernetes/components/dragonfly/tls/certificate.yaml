@@ -13,7 +13,7 @@ spec:
     - ${APP}-dragonfly.${NAMESPACE}.svc.cluster.local
   usages:
     - server auth
-  # renewal is picked up live by the tls-reload sidecar, no restart
+  # renewal is picked up live by the instance reload sidecar, no restart
   duration: 720h # 1 month
   privateKey:
     algorithm: ECDSA
