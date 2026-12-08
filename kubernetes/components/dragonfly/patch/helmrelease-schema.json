@@ -1,0 +1,44 @@
+{
+  "definitions": {
+    "io.fluxcd.toolkit.helm.v2.HelmRelease": {
+      "description": "Minimal schema so kustomize merges spec.values.defaultPodOptions.schedulingGates by name. HelmRelease values have no schema, so without this every component's strategic-merge patch replaces the whole list and only the last component's ksgate gates survive. Kept identical in components/database/patch and components/dragonfly/patch: kustomize only loads files inside the component's own directory.",
+      "type": "object",
+      "x-kubernetes-group-version-kind": [
+        { "group": "helm.toolkit.fluxcd.io", "kind": "HelmRelease", "version": "v2" }
+      ],
+      "properties": {
+        "apiVersion": { "type": "string" },
+        "kind": { "type": "string" },
+        "metadata": { "type": "object" },
+        "spec": {
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "object",
+              "properties": {
+                "defaultPodOptions": {
+                  "type": "object",
+                  "properties": {
+                    "annotations": {
+                      "type": "object",
+                      "additionalProperties": { "type": "string" }
+                    },
+                    "schedulingGates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": { "name": { "type": "string" } }
+                      },
+                      "x-kubernetes-patch-merge-key": "name",
+                      "x-kubernetes-patch-strategy": "merge"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
