@@ -40,7 +40,7 @@ spec:
               SEARXNG_VALKEY_URL:
                 valueFrom:
                   secretKeyRef:
-                    name: "{{ .Release.Name }}-dragonfly-auth"
+                    name: "{{ .Release.Name }}-dragonfly-secret"
                     key: url
             envFrom:
               - secretRef:

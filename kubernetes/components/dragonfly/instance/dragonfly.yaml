@@ -38,7 +38,7 @@ spec:
   # by networkpolicy.yaml instead.
   authentication:
     passwordFromSecret:
-      name: ${APP}-dragonfly-auth
+      name: ${APP}-dragonfly-secret
       key: password
   podSecurityContext:
     runAsNonRoot: true

@@ -63,7 +63,7 @@ spec:
               REDIS_PASSWORD:
                 valueFrom:
                   secretKeyRef:
-                    name: "{{ .Release.Name }}-dragonfly-auth"
+                    name: "{{ .Release.Name }}-dragonfly-secret"
                     key: password
               # REDIS_SSL: true
               # REDIS_SSL_VERIFY: true

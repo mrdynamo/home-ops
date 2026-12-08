@@ -95,7 +95,7 @@ spec:
               REDIS_PASSWORD:
                 valueFrom:
                   secretKeyRef:
-                    name: "{{ .Release.Name }}-dragonfly-auth"
+                    name: "{{ .Release.Name }}-dragonfly-secret"
                     key: password
               ## GitHub Copilot (shared login)
               GITHUB_COPILOT_TOKEN_DIR: /var/run/secrets/github-copilot

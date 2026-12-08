@@ -105,7 +105,7 @@ spec:
               REDIS_PASSWORD:
                 valueFrom:
                   secretKeyRef:
-                    name: "{{ .Release.Name }}-dragonfly-auth"
+                    name: "{{ .Release.Name }}-dragonfly-secret"
                     key: password
               FILESYSTEM_DISK: debian_docker
               DB_CONNECTION: mysql
