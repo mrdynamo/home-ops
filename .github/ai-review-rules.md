@@ -90,7 +90,7 @@ them, trust the files and say so in the review.
   tracearr. A Postgres **major** bump, a CNPG minimum-PG change, or an extension
   image bump that changes the extension version needs the
   `timescaledb-cnpg-extension-upgrade` skill — read it.
-- **Cache**: Dragonfly (Redis-compatible), shared by several apps.
+- **Cache**: Dragonfly (Redis-compatible), one password-protected instance per app via `components/dragonfly` (`${APP}-dragonfly`, Secret `${APP}-dragonfly-secret` with `password` and `url`). Add-ons listed after it: `dragonfly/snapshot` replaces the base for persistent data; `dragonfly/tls` serves `rediss://` with a cluster-ca cert (clients trust root-ca at `/var/run/secrets/root-ca`); `dragonfly/mtls` adds client certs from the `dragonfly-client-ca` ClusterIssuer via the cert-manager CSI driver at `/var/run/secrets/dragonfly`. Clients connect by `${APP}-dragonfly.${NAMESPACE}.svc`, never the short name.
 
 ## Observability
 

@@ -38,6 +38,8 @@ spec:
                   secretKeyRef:
                     name: "{{ .Release.Name }}-dragonfly-secret"
                     key: url
+              # trust cluster-ca for the rediss:// server cert (components/dragonfly/tls)
+              NODE_EXTRA_CA_CERTS: /var/run/secrets/root-ca/ca.crt
               DATABASE_URL:
                 valueFrom:
                   secretKeyRef:

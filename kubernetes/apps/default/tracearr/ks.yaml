@@ -12,6 +12,7 @@ spec:
   components:
     - ../../../../components/database
     - ../../../../components/dragonfly
+    - ../../../../components/dragonfly/tls
   dependsOn:
     - name: dragonfly-operator
       namespace: database

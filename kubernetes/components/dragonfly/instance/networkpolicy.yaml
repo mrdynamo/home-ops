@@ -11,9 +11,15 @@ spec:
   policyTypes:
     - Ingress
   ingress:
-    # client port (password-protected): pods in this namespace only
+    # client port: only the app's own pods (same namespace, labelled by the
+    # app-template release name). Neighbours in a shared namespace (default)
+    # can't even connect; the password and client cert are the layers behind
+    # this. Non-app-template clients must carry the label themselves (see
+    # renovate-operator/jobs/job.yaml).
     - from:
-        - podSelector: {}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: ${APP}
       ports:
         - port: 6379
           protocol: TCP
