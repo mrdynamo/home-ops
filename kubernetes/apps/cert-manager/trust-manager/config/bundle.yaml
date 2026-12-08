@@ -14,3 +14,20 @@ spec:
       key: "ca.crt"
     secret:
       key: "ca.crt"
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/trust.cert-manager.io/bundle_v1alpha1.json
+# Public cert of the Dragonfly client CA (cert-manager/app/dragonfly.yaml) as a
+# `dragonfly-client-ca` Secret in every namespace: the operator's
+# authentication.clientCaCertSecret has to name a Secret beside the instance.
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: dragonfly-client-ca
+spec:
+  sources:
+    - secret:
+        name: dragonfly-client-ca-cert
+        key: tls.crt
+  target:
+    secret:
+      key: ca.crt
