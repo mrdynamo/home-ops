@@ -585,6 +585,14 @@ mcp_servers:
     url: http://konflate.flux-system.svc:8080/mcp
     description: "Konflate MCP Server"
 
+  kguardian_mcp_server:
+    alias: kguardian
+    transport: http
+    auth_type: bearer_token
+    auth_value: os.environ/KGUARDIAN_MCP_TOKEN
+    url: http://kguardian-llm-bridge.kguardian.svc:8080/mcp
+    description: "KGuardian MCP Server"
+
 #########################
 # Application Settings  #
 #########################
