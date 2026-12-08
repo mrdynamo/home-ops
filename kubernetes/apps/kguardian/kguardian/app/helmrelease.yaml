@@ -19,6 +19,23 @@ spec:
             subject: '^https://github\.com/kguardian-dev/kguardian/\.github/workflows/charts-release\.yaml@refs/tags/chart/v[0-9]+\.[0-9]+\.[0-9]+$'
   interval: 30m
   values:
+    # MCP endpoint at /mcp on llm-bridge, consumed by LiteLLM's MCP gateway
+    # (ai/litellm config.yaml). No LLM provider is configured: the tools read
+    # the broker directly, so the UI assistant tab stays dark on purpose.
+    ai:
+      enabled: true
+      mcp:
+        enabled: true
+        auth:
+          existingSecret: &secret kguardian-secret
+          secretKey: MCP_TOKEN
+    broker:
+      auth:
+        enabled: true
+        existingSecret: *secret
+        keys:
+          read: BROKER_READ_TOKEN
+          ingest: BROKER_INGEST_TOKEN
     controller:
       excludedNamespaces:
         - *app
@@ -29,3 +46,11 @@ spec:
         limits:
           cpu: 500m
           memory: 128Mi
+    llmBridge:
+      replicaCount: 1
+      resources:
+        requests:
+          cpu: 20m
+          memory: 256Mi
+        limits:
+          memory: 256Mi
