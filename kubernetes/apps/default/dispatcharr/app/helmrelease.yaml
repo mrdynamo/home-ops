@@ -65,11 +65,10 @@ spec:
                   secretKeyRef:
                     name: "{{ .Release.Name }}-dragonfly-secret"
                     key: password
-              # REDIS_SSL: true
-              # REDIS_SSL_VERIFY: true
-              # REDIS_SSL_CA_CERT: /certs/redis/ca.crt
-              # REDIS_SSL_CERT: /certs/redis/client.crt
-              # REDIS_SSL_KEY: /certs/redis/client.key
+              REDIS_SSL: "true"
+              REDIS_SSL_CA_CERT: /var/run/secrets/root-ca/ca.crt
+              REDIS_SSL_CERT: /var/run/secrets/dragonfly/tls.crt
+              REDIS_SSL_KEY: /var/run/secrets/dragonfly/tls.key
             probes:
               liveness: &probes
                 enabled: true

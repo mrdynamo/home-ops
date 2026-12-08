@@ -2,7 +2,9 @@
 use_default_settings: true
 
 server:
-  limiter: true
+  # private instance behind the internal gateway: the limiter (and the Valkey it
+  # needs) only saw cluster IPs, which pass_ip exempted anyway
+  limiter: false
   image_proxy: true
   method: GET # https://github.com/searxng/searxng/pull/3619
   public_instance: false

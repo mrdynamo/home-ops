@@ -8,7 +8,6 @@ resources:
 configMapGenerator:
   - name: searxng
     files:
-      - ./resources/limiter.toml
       - ./resources/settings.yaml
 generatorOptions:
   disableNameSuffixHash: true

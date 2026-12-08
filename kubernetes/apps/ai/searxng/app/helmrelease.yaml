@@ -37,11 +37,6 @@ spec:
             env:
               SEARXNG_BASE_URL: "https://{{ .Release.Name }}.${INTERNAL_SECRET_DOMAIN}"
               SEARXNG_PORT: &port 8080
-              SEARXNG_VALKEY_URL:
-                valueFrom:
-                  secretKeyRef:
-                    name: "{{ .Release.Name }}-dragonfly-secret"
-                    key: url
             envFrom:
               - secretRef:
                   name: "{{ .Release.Name }}-secret"
@@ -80,9 +75,6 @@ spec:
         type: configMap
         name: *app
         globalMounts:
-          - path: /etc/searxng/limiter.toml
-            subPath: limiter.toml
-            readOnly: true
           - path: /etc/searxng/settings.yml
             subPath: settings.yaml
             readOnly: true

@@ -1,0 +1,76 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# Add-on: TLS plus client certificates (includes ../tls). List it AFTER
+# components/dragonfly (or components/dragonfly/snapshot), like ../tls.
+#
+# The instance requires a cert signed by dragonfly-client-ca on the client port,
+# on top of the password. Each pod gets its own short-lived cert from the
+# cert-manager CSI driver at /var/run/secrets/dragonfly/{tls.crt,tls.key}, the
+# same way postgres-certs works; it's issued at mount time, before the app
+# starts, and renewed in place.
+#
+# The `url` key of ${APP}-dragonfly-secret carries the cert paths as kombu/
+# redis-py query parameters (ssl_*), which is what paperless (Celery) reads.
+# Apps that take discrete settings (dispatcharr, litellm) set their own env
+# from the same paths.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+components:
+  - ../tls
+patches:
+  - target:
+      group: dragonflydb.io
+      kind: Dragonfly
+    patch: |-
+      apiVersion: dragonflydb.io/v1alpha1
+      kind: Dragonfly
+      metadata:
+        name: not-used
+      spec:
+        authentication:
+          # trust-manager's dragonfly-client-ca Bundle puts this in every namespace
+          clientCaCertSecret:
+            name: dragonfly-client-ca
+            key: ca.crt
+  - target:
+      group: external-secrets.io
+      kind: ExternalSecret
+      name: \$\{APP\}-dragonfly # regex: escape the placeholder
+    patch: |-
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: not-used
+      spec:
+        target:
+          template:
+            data:
+              url: "rediss://:{{ .password }}@${APP}-dragonfly.${NAMESPACE}.svc:6379/0?ssl_cert_reqs=required&ssl_ca_certs=/var/run/secrets/root-ca/ca.crt&ssl_certfile=/var/run/secrets/dragonfly/tls.crt&ssl_keyfile=/var/run/secrets/dragonfly/tls.key"
+  - target:
+      kind: HelmRelease
+      group: helm.toolkit.fluxcd.io
+      version: v2
+    patch: |-
+      apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: not-used
+      spec:
+        values:
+          persistence:
+            dragonfly-certs:
+              type: custom
+              globalMounts:
+                - path: /var/run/secrets/dragonfly
+              volumeSpec:
+                csi:
+                  driver: csi.cert-manager.io
+                  readOnly: true
+                  volumeAttributes:
+                    csi.cert-manager.io/issuer-name: dragonfly-client-ca
+                    csi.cert-manager.io/issuer-kind: ClusterIssuer
+                    csi.cert-manager.io/key-algorithm: ECDSA
+                    csi.cert-manager.io/key-size: "384"
+                    csi.cert-manager.io/key-encoding: PKCS8
+                    csi.cert-manager.io/key-usages: client auth
+                    csi.cert-manager.io/common-name: ${APP}

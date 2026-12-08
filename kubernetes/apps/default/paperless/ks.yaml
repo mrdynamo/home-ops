@@ -13,6 +13,7 @@ spec:
     - ../../../../components/volsync
     - ../../../../components/database
     - ../../../../components/dragonfly
+    - ../../../../components/dragonfly/mtls
   dependsOn:
     - name: dragonfly-operator
       namespace: database

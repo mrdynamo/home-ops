@@ -97,6 +97,13 @@ spec:
                   secretKeyRef:
                     name: "{{ .Release.Name }}-dragonfly-secret"
                     key: password
+              # mTLS, mounted by components/dragonfly/mtls. litellm passes every
+              # REDIS_<kwarg> env to redis.Redis, under config.yaml's own values.
+              REDIS_SSL: "true"
+              REDIS_SSL_CERT_REQS: required
+              REDIS_SSL_CA_CERTS: /var/run/secrets/root-ca/ca.crt
+              REDIS_SSL_CERTFILE: /var/run/secrets/dragonfly/tls.crt
+              REDIS_SSL_KEYFILE: /var/run/secrets/dragonfly/tls.key
               ## GitHub Copilot (shared login)
               GITHUB_COPILOT_TOKEN_DIR: /var/run/secrets/github-copilot
             envFrom:

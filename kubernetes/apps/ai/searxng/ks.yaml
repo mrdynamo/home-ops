@@ -9,17 +9,11 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  components:
-    - ../../../../components/dragonfly
-  dependsOn:
-    - name: dragonfly-operator
-      namespace: database
   interval: 1h
   path: ./kubernetes/apps/ai/searxng/app
   postBuild:
     substitute:
       APP: *app
-      NAMESPACE: *namespace
     substituteFrom:
       - name: cluster-secrets
         kind: Secret

@@ -20,6 +20,9 @@ spec:
         secretKeyRef:
           name: renovate-operator-jobs-dragonfly-secret
           key: url
+    # the instance's server cert is signed by cluster-ca (components/dragonfly/tls)
+    - name: NODE_EXTRA_CA_CERTS
+      value: /var/run/secrets/root-ca/ca.crt
     - name: DOCKERHUB_USERNAME
       valueFrom:
         secretKeyRef:
@@ -40,6 +43,19 @@ spec:
             "password": "$(DOCKERHUB_TOKEN)"
           }
         ]
+  extraVolumes:
+    - name: root-ca
+      configMap:
+        name: root-ca
+  extraVolumeMounts:
+    - name: root-ca
+      mountPath: /var/run/secrets/root-ca
+      readOnly: true
+  # the job pods' only route into the per-app Dragonfly NetworkPolicy, which
+  # admits pods labelled with the app-template instance label
+  metadata:
+    labels:
+      app.kubernetes.io/instance: ${APP}
   image: ghcr.io/renovatebot/renovate:45.20.7@sha256:890afa9d11dd76392a6c145c58ad953b169710b164d3d925c6b74c36ad8aaeae
   parallelism: 5
   resources:

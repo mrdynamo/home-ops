@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cert-manager.io/certificate_v1.json
+# Server cert for the client port. cluster-ca's name constraints only allow names
+# under .svc / .svc.cluster.local, which is why clients connect by the full name.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ${APP}-dragonfly-tls
+spec:
+  secretName: ${APP}-dragonfly-tls
+  dnsNames:
+    - ${APP}-dragonfly.${NAMESPACE}.svc
+    - ${APP}-dragonfly.${NAMESPACE}.svc.cluster.local
+  usages:
+    - server auth
+  # renewal is picked up live by the tls-reload sidecar, no restart
+  duration: 720h # 1 month
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    encoding: PKCS8
+    rotationPolicy: Always
+  issuerRef:
+    name: cluster-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
