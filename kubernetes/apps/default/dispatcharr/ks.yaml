@@ -28,6 +28,10 @@ spec:
       NAMESPACE: *namespace
       VOLSYNC_CAPACITY: 2Gi
       VOLSYNC_SCHEDULE: 0 15 * * 5	  # Cron in UTC (CST: -6, CST: -5)
+      # the live proxy buffers every stream in Redis for 60s (redis_chunk_ttl):
+      # summed bitrate x 60s peaked at ~238MiB over 30 days (5 streams);
+      # Dragonfly keeps 80% of this for data (~410MiB)
+      DRAGONFLY_MEMORY: 512Mi
     substituteFrom:
       - name: cluster-secrets
         kind: Secret
