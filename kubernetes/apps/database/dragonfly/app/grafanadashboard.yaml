@@ -1,0 +1,24 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
+# The chart (grafanaDashboard.enabled) only ships a `grafana_dashboard`-labelled
+# ConfigMap for the k8s-sidecar, which Grafana no longer runs; grafana-operator
+# needs this CR to import it.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: dragonfly
+spec:
+  allowCrossNamespaceImport: true
+  folder: database
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  datasources:
+    - datasourceName: prometheus
+      inputName: DS_PROMETHEUS
+    # the hit-ratio panel's math expression
+    - datasourceName: __expr__
+      inputName: DS_EXPRESSION
+  configMapRef:
+    name: dashboard-dragonfly-operator-grafana-dashboard
+    key: grafana-dashboard.json
