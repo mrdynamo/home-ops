@@ -36,7 +36,7 @@ spec:
               REDIS_URL:
                 valueFrom:
                   secretKeyRef:
-                    name: "{{ .Release.Name }}-dragonfly"
+                    name: "{{ .Release.Name }}-dragonfly-auth"
                     key: url
               DATABASE_URL:
                 valueFrom:

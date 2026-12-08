@@ -1,0 +1,36 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kubernetes/v1.30.0-standalone-strict/networkpolicy.json
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ${APP}-dragonfly
+spec:
+  podSelector:
+    matchLabels:
+      app: ${APP}-dragonfly
+  policyTypes:
+    - Ingress
+  ingress:
+    # client port (password-protected): pods in this namespace only
+    - from:
+        - podSelector: {}
+      ports:
+        - port: 6379
+          protocol: TCP
+    # admin port runs with --admin_nopass: only the operator and Prometheus
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: database
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: dragonfly-operator
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - port: 9999
+          protocol: TCP

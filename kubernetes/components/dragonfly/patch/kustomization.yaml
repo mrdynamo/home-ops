@@ -2,6 +2,8 @@
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
+# ksgate resolves a condition without "namespace" in the pod's own namespace,
+# which is where the per-app instance lives
 patches:
   - target:
       kind: HelmRelease
@@ -20,25 +22,15 @@ patches:
                 {
                   "apiVersion": "apps/v1",
                   "kind": "StatefulSet",
-                  "name": "dragonfly",
-                  "namespace": "database",
+                  "name": "${APP}-dragonfly",
                   "expression": "resource.status.readyReplicas >= 1"
                 }
               k8s.ksgate.org/dragonfly-service: |
                 {
                   "apiVersion": "v1",
                   "kind": "Service",
-                  "name": "dragonfly",
-                  "namespace": "database"
+                  "name": "${APP}-dragonfly"
                 }
             schedulingGates:
               - name: k8s.ksgate.org/dragonfly-ready
               - name: k8s.ksgate.org/dragonfly-service
-# asd:
-#           persistence:
-#             postgres-certs:
-#               type: secret
-#               name: "postgres-{{ .Release.Name }}-cert"
-#               defaultMode: 0440
-#               globalMounts:
-#                 - path: /var/run/secrets/postgresql

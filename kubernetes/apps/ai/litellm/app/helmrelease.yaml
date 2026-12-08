@@ -92,6 +92,11 @@ spec:
               ## Redis Settings
               REDIS_HOST: "{{ .Release.Name }}-dragonfly.ai.svc"
               REDIS_PORT: "6379"
+              REDIS_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: "{{ .Release.Name }}-dragonfly-auth"
+                    key: password
               ## GitHub Copilot (shared login)
               GITHUB_COPILOT_TOKEN_DIR: /var/run/secrets/github-copilot
             envFrom:

@@ -57,7 +57,7 @@ spec:
               PAPERLESS_REDIS:
                 valueFrom:
                   secretKeyRef:
-                    name: "{{ .Release.Name }}-dragonfly"
+                    name: "{{ .Release.Name }}-dragonfly-auth"
                     key: url
               # File Consumption Settings
               PAPERLESS_CONSUMER_POLLING_INTERVAL: 60

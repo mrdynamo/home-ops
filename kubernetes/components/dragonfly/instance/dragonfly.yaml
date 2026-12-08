@@ -1,0 +1,70 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/dragonflydb.io/dragonfly_v1alpha1.json
+apiVersion: dragonflydb.io/v1alpha1
+kind: Dragonfly
+metadata:
+  name: ${APP}-dragonfly
+spec:
+  image: ghcr.io/dragonflydb/dragonfly:v2.1.0@sha256:94891bb22ce2fb0f7a5a3ff1bb3b2fbbc5830e2523293e47723d87fa3e5b1184
+  replicas: 1
+  priorityClassName: home-prod
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: NotIn
+                values:
+                  - k8s-04
+  args:
+    - "--bind=::"
+    - "--admin_bind=::"
+    # Dragonfly exits if --maxmemory is under 256MiB per proactor thread, but it
+    # only checks the flag, never the cgroup limit. Pin the floor here and size
+    # the container by DRAGONFLY_MEMORY instead: past that the kernel OOM-kills
+    # the container and its data is lost.
+    - --maxmemory=256Mi
+    # Without a CPU limit Dragonfly starts one thread per node core
+    - --proactor_threads=1
+    - --cluster_mode=emulated
+    - --lock_on_hashtags
+    - --default_lua_flags=allow-undeclared-keys
+    # Dragonfly dumps on graceful shutdown and loads the dump on start. The
+    # default name is timestamped, so every dump would add a file, not replace it.
+    - --dbfilename=dump
+  # Covers the client port (6379) only. The operator always adds --admin_nopass
+  # and manages the instance over the admin port (9999), so that port is guarded
+  # by networkpolicy.yaml instead.
+  authentication:
+    passwordFromSecret:
+      name: ${APP}-dragonfly-auth
+      key: password
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+  # The image's working dir, where the shutdown dump lands: data survives a
+  # graceful container restart (e.g. a liveness failure), but not an OOM kill
+  # or the pod being replaced
+  additionalVolumes:
+    - name: data
+      emptyDir: {}
+  additionalVolumeMounts:
+    - name: data
+      mountPath: /data
+  resources:
+    requests:
+      cpu: 10m
+      memory: ${DRAGONFLY_MEMORY:=128Mi}
+    limits:
+      memory: ${DRAGONFLY_MEMORY:=128Mi}

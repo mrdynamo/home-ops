@@ -9,11 +9,11 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  # dependsOn:
-  #   - name: dragonfly
-  #     namespace: database
-  # components:
-  #   - ../../../../components/database
+  components:
+    - ../../../../components/dragonfly
+  dependsOn:
+    - name: dragonfly-operator
+      namespace: database
   interval: 1h
   path: ./kubernetes/apps/ai/searxng/app
   postBuild:
