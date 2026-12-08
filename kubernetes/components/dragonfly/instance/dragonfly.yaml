@@ -53,15 +53,99 @@ spec:
     readOnlyRootFilesystem: true
     capabilities:
       drop: ["ALL"]
-  # The image's working dir, where the shutdown dump lands: data survives a
-  # graceful container restart (e.g. a liveness failure), but not an OOM kill
-  # or the pod being replaced
   additionalVolumes:
+    # The image's working dir, where the shutdown dump lands: data survives a
+    # graceful container restart (e.g. a liveness failure), but not an OOM kill
+    # or the pod being replaced
     - name: data
       emptyDir: {}
+    # Watched by the reload sidecar. No subPath: subPath mounts never update.
+    - name: reload-password
+      secret:
+        secretName: ${APP}-dragonfly-secret
+        items:
+          - key: password
+            path: password
+        defaultMode: 0440
+    # Only exists with components/dragonfly/tls; optional keeps the pod
+    # starting without it
+    - name: reload-tls
+      secret:
+        secretName: ${APP}-dragonfly-tls
+        optional: true
+        items:
+          - key: tls.crt
+            path: tls.crt
+        defaultMode: 0440
   additionalVolumeMounts:
     - name: data
       mountPath: /data
+  # Applies Secret changes to the running server, so rotations need no restart
+  # and no manual step:
+  # - password: ESO regenerates ${APP}-dragonfly-secret whenever the
+  #   ExternalSecret changes (refreshPolicy: OnChange) or the Secret is edited.
+  #   Dragonfly reads DFLY_requirepass only at start, and the operator never
+  #   restarts it for a Secret change (it would also undo Reloader on its
+  #   StatefulSet), so this sets it live; already-authenticated connections
+  #   stay up. Clients are restarted by Reloader (reloader.stakater.com/auto).
+  #   With replicas > 1 the replicas' masterauth would need the same treatment.
+  # - TLS (components/dragonfly/tls): cert-manager renews the cert in place;
+  #   Dragonfly re-reads its files on `CONFIG SET tls true`.
+  # The kubelet refreshes mounted Secrets within about a minute; this checks
+  # every 10s. The first loop always applies the mounted password, covering a
+  # rotation that lands while the pod starts. Passwords are alphanumeric (see
+  # externalsecret.yaml) and go over stdin, never on a command line or in logs.
+  additionalContainers:
+    - name: reload
+      image: ghcr.io/dragonflydb/dragonfly:v2.1.0@sha256:94891bb22ce2fb0f7a5a3ff1bb3b2fbbc5830e2523293e47723d87fa3e5b1184
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          pw=/reload/password/password
+          crt=/reload/tls/tls.crt
+          sum() { if [ -s "$1" ]; then md5sum < "$1"; else echo none; fi; }
+          last_pw=""; failed_pw=""
+          last_crt=$(sum "$crt"); failed_crt=""
+          while true; do
+            cur=$(sum "$pw")
+            if [ "$cur" != none ] && [ "$cur" != "$last_pw" ]; then
+              if printf 'CONFIG SET requirepass %s\n' "$(cat "$pw")" | redis-cli -p 9999 2>/dev/null | grep -qx OK; then
+                echo "applied password from Secret"; last_pw=$cur
+              # quiet until the first success: the server may still be starting
+              elif [ -n "$last_pw" ] && [ "$cur" != "$failed_pw" ]; then
+                echo "password apply failed, retrying"; failed_pw=$cur
+              fi
+            fi
+            cur=$(sum "$crt")
+            if [ "$cur" != none ] && [ "$cur" != "$last_crt" ]; then
+              # let the kubelet finish updating the server's own copy too
+              sleep 5
+              if redis-cli -p 9999 CONFIG SET tls true 2>/dev/null | grep -qx OK; then
+                echo "reloaded TLS certificate"; last_crt=$cur
+              elif [ "$cur" != "$failed_crt" ]; then
+                echo "TLS reload failed, retrying"; failed_crt=$cur
+              fi
+            fi
+            sleep 10
+          done
+      volumeMounts:
+        - name: reload-password
+          mountPath: /reload/password
+          readOnly: true
+        - name: reload-tls
+          mountPath: /reload/tls
+          readOnly: true
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 1m
+          memory: 16Mi
+        limits:
+          memory: 16Mi
   resources:
     requests:
       cpu: 10m

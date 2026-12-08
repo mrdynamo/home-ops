@@ -26,43 +26,10 @@ patches:
       metadata:
         name: not-used
       spec:
+        # Renewals are applied live by the base instance's reload sidecar,
+        # which watches this Secret (instance/dragonfly.yaml).
         tlsSecretRef:
           name: ${APP}-dragonfly-tls
-        # Dragonfly reads its cert only at startup or on `CONFIG SET tls true`,
-        # and the operator rewrites its StatefulSet from this CR (so Reloader
-        # would fight it). The kubelet updates the mounted Secret in place on
-        # renewal; this reloads it live, without a restart or losing data.
-        additionalContainers:
-          - name: tls-reload
-            image: ghcr.io/dragonflydb/dragonfly:v2.1.0@sha256:94891bb22ce2fb0f7a5a3ff1bb3b2fbbc5830e2523293e47723d87fa3e5b1184
-            command: ["/bin/sh", "-c"]
-            args:
-              - |
-                last=""
-                while true; do
-                  cur="$(md5sum /etc/dragonfly-tls/tls.crt)"
-                  if [ -n "$last" ] && [ "$cur" != "$last" ]; then
-                    redis-cli -p 9999 CONFIG SET tls true && echo "reloaded TLS certificate"
-                  fi
-                  last="$cur"
-                  sleep 300
-                done
-            volumeMounts:
-              # the operator's volume for tlsSecretRef
-              - name: dragonfly-tls
-                mountPath: /etc/dragonfly-tls
-                readOnly: true
-            securityContext:
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                drop: ["ALL"]
-            resources:
-              requests:
-                cpu: 1m
-                memory: 16Mi
-              limits:
-                memory: 16Mi
   - target:
       group: external-secrets.io
       kind: ExternalSecret
