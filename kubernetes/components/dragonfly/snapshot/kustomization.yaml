@@ -30,7 +30,7 @@ patches:
         snapshot:
           # Not a ${VAR}: kustomize re-emits the substitution placeholder
           # unquoted, and a schedule starting with * then parses as a YAML alias
-          cron: "*/5 * * * *"
+          cron: "* * * * *"
           persistentVolumeClaimSpec:
             accessModes: ["ReadWriteOnce"]
             # 2 replicas: the only class that keeps the data and still lets the
