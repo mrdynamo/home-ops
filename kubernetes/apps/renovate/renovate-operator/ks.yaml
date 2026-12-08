@@ -53,8 +53,6 @@ spec:
     substitute:
       APP: *app
       NAMESPACE: *namespace
-      # renovate's lookup cache held most of the shared instance's ~88MB
-      DRAGONFLY_MEMORY: 256Mi
   prune: true
   sourceRef:
     kind: GitRepository

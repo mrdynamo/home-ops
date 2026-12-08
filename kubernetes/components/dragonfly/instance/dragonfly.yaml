@@ -20,11 +20,9 @@ spec:
   args:
     - "--bind=::"
     - "--admin_bind=::"
-    # Dragonfly exits if --maxmemory is under 256MiB per proactor thread, but it
-    # only checks the flag, never the cgroup limit. Pin the floor here and size
-    # the container by DRAGONFLY_MEMORY instead: past that the kernel OOM-kills
-    # the container and its data is lost.
-    - --maxmemory=256Mi
+    # No --maxmemory: Dragonfly sets it to 80% of the memory limit, leaving the
+    # rest for connection and allocator overhead, so a full instance refuses
+    # writes instead of being OOM-killed (an emptyDir loses its data).
     # Without a CPU limit Dragonfly starts one thread per node core
     - --proactor_threads=1
     - --cluster_mode=emulated
@@ -146,9 +144,12 @@ spec:
           memory: 16Mi
         limits:
           memory: 16Mi
+  # The only size knob. Dragonfly exits when maxmemory is under 256MiB per
+  # proactor thread, so 80% of 320Mi is the smallest instance that starts
+  # (319Mi exits). Raise it per app in ks.yaml for datasets past 256MiB.
   resources:
     requests:
       cpu: 10m
-      memory: ${DRAGONFLY_MEMORY:=128Mi}
+      memory: ${DRAGONFLY_MEMORY:=320Mi}
     limits:
-      memory: ${DRAGONFLY_MEMORY:=128Mi}
+      memory: ${DRAGONFLY_MEMORY:=320Mi}
