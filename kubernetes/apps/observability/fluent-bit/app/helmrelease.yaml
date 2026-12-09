@@ -14,15 +14,6 @@ spec:
         digest: sha256:c38db11b242b2c04501724b663066778ebce714e507070c231d53e01ab610e76
   interval: 1h
   values:
-    extraPorts:
-      - port: 10001
-        containerPort: 10001
-        protocol: UDP
-        name: talos-service
-      - port: 10002
-        containerPort: 10002
-        protocol: UDP
-        name: talos-kernel
     config:
       service: |-
         [SERVICE]
@@ -46,30 +37,48 @@ spec:
           skip_empty_lines on
           skip_long_lines on
 
+        # kube-apiserver audit log, present on control-plane nodes only. Tail the live file
+        # rather than *.log: the apiserver renames it to kube-apiserver-<time>.log every
+        # 100MB, and a glob would read each rotated copy again.
         [INPUT]
-          Name          tail
-          Alias         audit
-          Path          /var/log/audit/kube/*.log
-          Parser        audit
-          Tag           audit.*
+          name tail
+          alias kube-audit
+          path /var/log/audit/kube/kube-apiserver.log
+          parser kube-audit
+          tag kube-audit.*
+          refresh_interval 10
+          buffer_max_size 1MB
+          mem_buf_limit 32MB
+          skip_long_lines on
 
+        # Talos ships to these through the fluent-bit-talos LoadBalancer (service.yaml).
         [INPUT]
-          Name          udp
-          Listen        0.0.0.0
-          Port          10001
-          Format        json
-          Tag           talos-service.*
+          name udp
+          alias talos-service
+          listen 0.0.0.0
+          port 10001
+          format json
+          tag talos-service.*
           source_address_key source_address
 
         [INPUT]
-          Name          udp
-          Listen        0.0.0.0
-          Port          10002
-          Format        json
-          Tag           talos-kernel.*
+          name udp
+          alias talos-kernel
+          listen 0.0.0.0
+          port 10002
+          format json
+          tag talos-kernel.*
           source_address_key source_address
 
       filters: |-
+        # Drops reads and controller noise from the audit log; see luaScripts below.
+        [FILTER]
+          name lua
+          alias kube-audit
+          match kube-audit.*
+          script /fluent-bit/scripts/kube-audit.lua
+          call kube_audit
+
         # Talos kmsg records carry no node name, so derive one from the sender's address.
         [FILTER]
           name parser
@@ -124,14 +133,16 @@ spec:
           time_format %Y-%m-%dT%H:%M:%S.%L%z
 
         [PARSER]
-          Name          audit
-          Format        json
-          Time_Key      requestReceivedTimestamp
-          Time_Format   %Y-%m-%dT%H:%M:%S.%L%z
+          name kube-audit
+          format json
+          time_key requestReceivedTimestamp
+          time_format %Y-%m-%dT%H:%M:%S.%L%z
+          time_keep on
 
       outputs: |-
         [OUTPUT]
           name http
+          alias victoria-logs-kubernetes
           match kubernetes.*
           host victoria-logs-server.observability.svc.cluster.local
           port 9428
@@ -143,6 +154,7 @@ spec:
 
         [OUTPUT]
           name http
+          alias victoria-logs-talos-service
           match talos-service.*
           host victoria-logs-server.observability.svc.cluster.local
           port 9428
@@ -154,6 +166,7 @@ spec:
 
         [OUTPUT]
           name http
+          alias victoria-logs-talos-kernel
           match talos-kernel.*
           host victoria-logs-server.observability.svc.cluster.local
           port 9428
@@ -162,6 +175,62 @@ spec:
           json_date_format iso8601
           compress gzip
           log_response_payload false
+
+        [OUTPUT]
+          name http
+          alias victoria-logs-kube-audit
+          match kube-audit.*
+          host victoria-logs-server.observability.svc.cluster.local
+          port 9428
+          uri /insert/jsonline?_stream_fields=log_type,node&_msg_field=msg&_time_field=date
+          format json_lines
+          json_date_format iso8601
+          compress gzip
+          log_response_payload false
+    luaScripts:
+      # Talos audits every request at Metadata level and logs it twice (RequestReceived and
+      # ResponseComplete): millions of events a day per control-plane node, mostly reads,
+      # lease renewals and auth reviews. Keep one event per write, plus every denied request.
+      kube-audit.lua: |
+        local NODE = os.getenv("NODE_NAME") or "unknown"
+        local READ = { get = true, list = true, watch = true, head = true }
+        local NOISE = {
+          leases = true,
+          tokenreviews = true,
+          subjectaccessreviews = true,
+          selfsubjectaccessreviews = true,
+          localsubjectaccessreviews = true,
+        }
+        local LONGHORN = "system:serviceaccount:storage:longhorn-service-account"
+
+        function kube_audit(tag, ts, r)
+          if r["stage"] ~= "ResponseComplete" then return -1, 0, 0 end
+          local ref = r["objectRef"] or {}
+          local user = (r["user"] or {})["username"] or ""
+          local code = (r["responseStatus"] or {})["code"] or 0
+          if code ~= 401 and code ~= 403 then
+            if READ[r["verb"]] or NOISE[ref["resource"]] then return -1, 0, 0 end
+            -- Longhorn rewrites its own CR status every few seconds.
+            if ref["apiGroup"] == "longhorn.io" and user == LONGHORN then return -1, 0, 0 end
+          end
+
+          local target = ref["resource"] or r["requestURI"] or ""
+          if ref["subresource"] then target = target .. "/" .. ref["subresource"] end
+          if ref["namespace"] then
+            target = target .. " " .. ref["namespace"] .. "/" .. (ref["name"] or "")
+          elseif ref["name"] then
+            target = target .. " " .. ref["name"]
+          end
+          r["node"] = NODE
+          r["log_type"] = "kube-audit"
+          r["msg"] = string.format("%s %s by %s (%d)", r["verb"] or "", target, user, code)
+          return 2, ts, r
+        end
+    env:
+      - name: NODE_NAME
+        valueFrom:
+          fieldRef:
+            fieldPath: spec.nodeName
     dashboards:
       enabled: true
     serviceMonitor:
