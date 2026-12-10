@@ -54,10 +54,39 @@ spec:
         # Prom++ >= 0.8.19 adds an `alertmanager` label to the notifier queue metrics, so the
         # stock one-to-one match never fires; replaced by prometheus-notifier-rules below.
         PrometheusNotificationQueueRunningFull: true
+    # Cardinality trims: docs/prometheus-retention-cardinality.md. Overriding a chart
+    # relabel list replaces its defaults, so the defaults are carried over.
+    kubeApiServer:
+      serviceMonitor:
+        metricRelabelings:
+          # Chart default: thin the latency buckets the SLO rules and dashboards use.
+          - action: drop
+            sourceLabels: [__name__, le]
+            regex: (apiserver_request_slo|apiserver_request_sli|apiserver_request)_duration_seconds_bucket;(0\.15|0\.2|0\.3|0\.35|0\.4|0\.45|0\.6|0\.7|0\.8|0\.9|1\.25|1\.5|1\.75|2|3|3\.5|4|4\.5|6|7|8|9|15|20|40|45|50)(\.0)?
+          # Histograms no dashboard or rule reads (~124k series).
+          - action: drop
+            sourceLabels: [__name__]
+            regex: (etcd_request_duration_seconds|apiserver_(watch_list_duration_seconds|storage_list_duration_seconds|watch_events_dispatch_duration_seconds|request_body_size_bytes|watch_cache_read_wait_seconds|watch_cache_initialization_duration_seconds|watch_events_sizes|response_sizes|admission_controller_admission_duration_seconds|flowcontrol_.+)|informer_processing_latency_seconds|workqueue_work_duration_seconds)_bucket|kubernetes_feature_enabled
     kubeEtcd:
       service:
         selector:
           component: kube-apiserver # etcd runs on control plane nodes
+    kubelet:
+      serviceMonitor:
+        # Chart default is 10s; every consumer uses >=5m windows or $__rate_interval.
+        cAdvisorInterval: 30s
+        metricRelabelings:
+          # Chart default: thin the storage operation buckets.
+          - action: drop
+            sourceLabels: [__name__, le]
+            regex: (csi_operations|storage_operation_duration)_seconds_bucket;(0.25|2.5|15|25|120|600)(\.0)?
+          - action: drop
+            sourceLabels: [__name__]
+            regex: kubernetes_feature_enabled
+        probesMetricRelabelings:
+          - action: drop
+            sourceLabels: [__name__]
+            regex: prober_probe_duration_seconds_bucket
     kubeProxy:
       enabled: false
     prometheus:

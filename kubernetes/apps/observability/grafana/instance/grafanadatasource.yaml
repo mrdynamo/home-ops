@@ -13,6 +13,9 @@ spec:
     name: prometheus
     access: proxy
     isDefault: true
+    jsonData:
+      # Global scrape interval; keeps $__rate_interval >= 2 scrapes for 30s jobs.
+      timeInterval: 30s
     url: http://prometheus-operated.observability.svc.cluster.local:9090
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/grafana.integreatly.org/grafanadatasource_v1beta1.json

@@ -44,6 +44,16 @@ spec:
       prometheus:
         serviceMonitor:
           enabled: true
+          # ~101k series at 10s, nothing reads them; keep connection/request counters
+          # only (~6k series). docs/prometheus-retention-cardinality.md
+          interval: 30s
+          metricRelabelings:
+            - action: drop
+              sourceLabels: [__name__]
+              regex: envoy_.+_bucket
+            - action: keep
+              sourceLabels: [__name__]
+              regex: envoy_(server_.+|http_downstream_(cx|rq)_.+|listener_downstream_cx_.+|cluster_upstream_(cx|rq)_(total|active|connect_fail|destroy_local|destroy_remote|xx|timeout|retry))
     gatewayAPI:
       enabled: true
     hubble:
