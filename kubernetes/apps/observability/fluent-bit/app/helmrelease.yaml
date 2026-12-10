@@ -87,6 +87,18 @@ spec:
           parser source_address
           reserve_data on
 
+        # Give Talos logs an app, like container logs, so grouping by app covers them;
+        # split further by talos-service or facility.
+        [FILTER]
+          name modify
+          match talos-service.*
+          add app talos-service
+
+        [FILTER]
+          name modify
+          match talos-kernel.*
+          add app talos-kernel
+
         [FILTER]
           name kubernetes
           match kubernetes.*
@@ -118,6 +130,10 @@ spec:
           rename k_labels_app.kubernetes.io/name app
           rename k_labels_app app
           rename k_labels_k8s-app app
+          # Fallbacks, applied only while app is still unset: e.g. renovate-operator-jobs and
+          # trivy-operator scan jobs carry only these.
+          rename k_labels_app.kubernetes.io/instance app
+          rename k_labels_app.kubernetes.io/managed-by app
 
       customParsers: |-
         [PARSER]
@@ -223,6 +239,7 @@ spec:
           end
           r["node"] = NODE
           r["log_type"] = "kube-audit"
+          r["app"] = "kube-apiserver-audit"
           r["msg"] = string.format("%s %s by %s (%d)", r["verb"] or "", target, user, code)
           return 2, ts, r
         end
