@@ -12,6 +12,10 @@ export TOPFCONFIG := topf_config
 # so the installer image (factory.talos.dev/metal-installer/<id>) always exists before
 # apply-node or upgrade-node points a node at it.
 export TOPF_SUBMIT_TO_FACTORY := "true"
+# A healthy drain took up to ~4 minutes on k8s-05 (2026-12-10) while Longhorn detached volumes and
+# released its instance-manager PDB; topf's 5-minute default left little margin. Override per run
+# with TOPF_DRAIN_TIMEOUT=15m just talos upgrade-node <node>.
+export TOPF_DRAIN_TIMEOUT := env("TOPF_DRAIN_TIMEOUT", "10m")
 
 # Recipes take the node's host name from topf.yaml (k8s-01), not its IP.
 
@@ -81,8 +85,28 @@ upgrade-k8s version=kubernetes_version:
     talosctl -n "{{ controller }}" upgrade-k8s --to {{ version }}
 
 [doc('Upgrade Talos on a node to the talosVersion in topf.yaml')]
-upgrade-node node:
+upgrade-node node: (drain-preflight node)
     topf --nodes-filter "^{{ node }}$" upgrade --reboot-mode powercycle
+
+# Longhorn keeps a node's instance-manager PDB until every volume engine on the node detaches. A
+# non-CSI attachment ticket (snapshot, rebuild, backup) pins an engine there, so topf's drain times
+# out and leaves the node cordoned with the upgrade staged but not applied. Snapshot tickets whose
+# snapshot no longer exists never clear on their own (five turned up on 2026-12-10).
+[private]
+drain-preflight node:
+    tickets="$(kubectl -n storage get volumeattachments.longhorn.io -o json \
+        | jq -r --arg node "{{ node }}" '.items[] | .metadata.name as $v | (.spec.attachmentTickets // {}) | to_entries[] | select(.value.nodeID == $node and .value.type != "csi-attacher") | [$v, .value.type, .key] | @tsv')"; \
+    [[ -z "$tickets" ]] && exit 0; \
+    while IFS=$'\t' read -r vol type key; do \
+        if [[ "$type" == "snapshot-controller" ]] && ! kubectl -n storage get snapshots.longhorn.io "${key#snapshot-controller-}" &>/dev/null; then \
+            just log error "Orphaned Longhorn ticket pins a volume to the node; remove it with the command below" node "{{ node }}" volume "$vol" type "$type"; \
+            echo "  kubectl -n storage patch volumeattachments.longhorn.io $vol --type=json -p '[{\"op\":\"remove\",\"path\":\"/spec/attachmentTickets/$key\"}]'" >&2; \
+        else \
+            just log error "Longhorn ticket pins a volume to the node; wait for it to finish (check the volume in the Longhorn UI if it persists)" node "{{ node }}" volume "$vol" type "$type"; \
+        fi; \
+    done <<< "$tickets"; \
+    just log fatal "Clear these Longhorn tickets before draining" node "{{ node }}"; \
+    exit 1
 
 [private]
 node-ip node:
