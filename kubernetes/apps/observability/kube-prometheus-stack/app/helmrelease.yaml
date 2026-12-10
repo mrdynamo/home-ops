@@ -10,8 +10,8 @@ spec:
     spec:
       url: oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack
       ref:
-        tag: 94.6.0
-        digest: sha256:73d0bdc6a8c033025d652164b3da25cb8f0bc72c8fa35b632c11bf0a59cb184c
+        tag: 94.7.1
+        digest: sha256:1b402fdd40635f62e483b7bdbee2003eaa7a8e89269a254d89aae52c22caf61a
   interval: 1h
   values:
     cleanPrometheusOperatorObjectNames: true
