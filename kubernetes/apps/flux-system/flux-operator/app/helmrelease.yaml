@@ -19,6 +19,8 @@ spec:
           - issuer: '^https://token\.actions\.githubusercontent\.com$'
             subject: '^https://github\.com/controlplaneio-fluxcd/charts/\.github/workflows/release\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
   values:
+    # Recreates the Flux controllers (system-cluster-critical) if they are lost.
+    priorityClassName: infrastructure
     resources:
       requests:
         cpu: 100m

@@ -14,6 +14,8 @@ spec:
         digest: sha256:c38db11b242b2c04501724b663066778ebce714e507070c231d53e01ab610e76
   interval: 1h
   values:
+    # Ships pod, Talos and audit logs; a full node must not keep its collector from starting.
+    priorityClassName: infrastructure
     config:
       service: |-
         [SERVICE]

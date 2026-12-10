@@ -23,6 +23,8 @@ spec:
     image:
       repository: mirror.gcr.io/coredns/coredns
     k8sAppLabelOverride: kube-dns
+    # Built-in class kube-dns normally runs at; without DNS nothing in the cluster resolves.
+    priorityClassName: system-cluster-critical
     serviceAccount:
       create: true
     service:

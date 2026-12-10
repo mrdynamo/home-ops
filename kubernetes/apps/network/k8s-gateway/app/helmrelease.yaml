@@ -15,6 +15,8 @@ spec:
         digest: sha256:98df27ca64a00845e8ea05b3b8d36cae6533a4cd7d13b18c871be2b33e7810fd
   values:
     fullnameOverride: k8s-gateway
+    # Resolves the internal hostnames used to reach the cluster's own services.
+    priorityClassName: infrastructure
     serviceType: LoadBalancer
     service:
       annotations:

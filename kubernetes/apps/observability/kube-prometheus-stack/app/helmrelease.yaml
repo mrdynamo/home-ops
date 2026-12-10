@@ -26,6 +26,8 @@ spec:
               namespace: kube-system
               sectionName: https
       alertmanagerSpec:
+        # Alerting must survive the capacity shortfalls it is meant to report.
+        priorityClassName: infrastructure
         alertmanagerConfiguration:
           name: alertmanager
           global:
@@ -70,6 +72,7 @@ spec:
               sectionName: https
       prometheusSpec:
         externalUrl: https://prometheus.${INTERNAL_SECRET_DOMAIN}
+        priorityClassName: infrastructure
         affinity:
           nodeAffinity:
             requiredDuringSchedulingIgnoredDuringExecution:
@@ -122,6 +125,7 @@ spec:
       # extraArgs:
       #   - --collector.filesystem.ignored-mount-points=^/(dev|proc|sys|var/lib/docker/.+)($|/)
       fullnameOverride: node-exporter
+      priorityClassName: infrastructure
       prometheus:
         monitor:
           enabled: true
@@ -140,6 +144,7 @@ spec:
       #     memory: 200Mi
     kube-state-metrics:
       fullnameOverride: kube-state-metrics
+      priorityClassName: infrastructure
       # Keep off k8s-04: the Home Assistant power-cycle trigger depends on KSM's
       # node-condition metrics, which vanish while KSM sits on the frozen node.
       affinity:

@@ -22,6 +22,8 @@ spec:
     fullnameOverride: victoria-logs
     retentionPeriod: 30d
     server:
+      # Logs matter most when capacity is short; don't let apps preempt the sink.
+      priorityClassName: infrastructure
       # Keep the log sink off k8s-04: when that node freezes it would take the logs
       # describing the freeze down with it.
       affinity:

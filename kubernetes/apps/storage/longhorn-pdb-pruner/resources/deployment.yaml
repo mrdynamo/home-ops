@@ -23,6 +23,8 @@ spec:
     spec:
       serviceAccountName: *app
       automountServiceAccountToken: true
+      # Runs during drains, which is exactly when capacity is short; a Pending pruner stalls the drain.
+      priorityClassName: infrastructure
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
