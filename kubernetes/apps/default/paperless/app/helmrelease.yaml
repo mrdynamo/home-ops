@@ -94,15 +94,27 @@ spec:
                   name: "{{ .Release.Name }}-secret"
             probes:
               liveness: &probes
-                enabled: false
-                type: HTTP
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: &httpGet
+                    path: /favicon.ico
+                    port: *port
+                    httpHeaders:
+                      - name: Host
+                        value: localhost
+                  periodSeconds: 15
+                  timeoutSeconds: 5
+                  failureThreshold: 4
               readiness: *probes
               startup:
-                enabled: false
-                type: HTTP
+                enabled: true
+                custom: true
                 spec:
-                  failureThreshold: 30
-                  periodSeconds: 5
+                  httpGet: *httpGet
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 60
             # securityContext: &sc
             #   allowPrivilegeEscalation: false
             #   readOnlyRootFilesystem: true
