@@ -11,8 +11,8 @@ spec:
     spec:
       url: oci://ghcr.io/home-operations/charts/konflate
       ref:
-        tag: 0.7.0
-        digest: sha256:ec517ccfb3232cea9c85a21ad01af0e055b3e42ab1f12d723693b0123e36595a
+        tag: 0.7.1
+        digest: sha256:9b1a5d19fea306bed535b1bc2f5fe342c9e1f7e52e09ece29105f096fbc52ba6
       verify:
         provider: cosign
         matchOIDCIdentity:
@@ -49,40 +49,3 @@ spec:
         cpu: 50m
       limits:
         memory: 1Gi
-  # konflate >= 0.7 never prunes flate's OCI store (flate v0.8 made cache.Sweep internal), so
-  # render-* tags fill the PVC in ~3 days. Run `flate cache gc` before konflate starts: the
-  # Recreate strategy guarantees it holds the store exclusively. The konflate-restart CronJob
-  # restarts the pod nightly so this runs daily. Keep the flate tag on konflate's go.mod version.
-  # https://github.com/home-operations/flate/issues/1766
-  postRenderers:
-    - kustomize:
-        patches:
-          - target:
-              kind: Deployment
-              name: konflate
-            patch: |-
-              apiVersion: apps/v1
-              kind: Deployment
-              metadata:
-                name: konflate
-              spec:
-                template:
-                  spec:
-                    initContainers:
-                      - name: cache-gc
-                        # renovate: datasource=docker depName=ghcr.io/home-operations/flate
-                        image: ghcr.io/home-operations/flate:0.8.0@sha256:d7a5ca296f687eec1ea6fb51148c8b373dd3cc7272cbd1d224d0d69aca09582a
-                        args: ["cache", "gc", "--max-age", "24h", "--cache-dir", "/var/cache/konflate"]
-                        securityContext:
-                          allowPrivilegeEscalation: false
-                          readOnlyRootFilesystem: true
-                          capabilities:
-                            drop: ["ALL"]
-                        resources:
-                          requests:
-                            cpu: 50m
-                          limits:
-                            memory: 1Gi
-                        volumeMounts:
-                          - name: cache
-                            mountPath: /var/cache/konflate
