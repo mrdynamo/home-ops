@@ -138,6 +138,7 @@ spec:
         pod:
           annotations:
             reloader.stakater.com/auto: "true"
+          priorityClassName: home-prod
           affinity:
             podAffinity:
               requiredDuringSchedulingIgnoredDuringExecution:
