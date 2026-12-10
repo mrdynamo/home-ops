@@ -40,6 +40,8 @@ spec:
         type: Recreate
       template:
         spec:
+          # Dashboards are the main incident-investigation UI; keep them schedulable during N-1 shortfalls.
+          priorityClassName: infrastructure
           # Keep dashboards off k8s-04 so they stay up while that node is
           # frozen or stalled (docs/k8s-04-freeze-investigation.md).
           affinity:
