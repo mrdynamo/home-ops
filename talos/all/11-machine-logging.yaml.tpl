@@ -10,10 +10,9 @@ machine:
         extraTags:
           node: {{ .Node.Host }}
 ---
-# Kernel log shipping. Supersedes the `talos.logging.kernel=` kernel argument in the
-# schematics, which points at a cluster DNS name and so never delivers anything; drop that
-# argument the next time the schematics change. KmsgLogConfig has no extraTags before
-# Talos v1.15, so fluent-bit derives the node from the sender address instead.
+# Kernel log shipping. This is the only kernel log destination: don't add a
+# `talos.logging.kernel=` argument to the schematics as well. KmsgLogConfig has no extraTags
+# before Talos v1.15, so fluent-bit derives the node from the sender address instead.
 apiVersion: v1alpha1
 kind: KmsgLogConfig
 name: fluent-bit
