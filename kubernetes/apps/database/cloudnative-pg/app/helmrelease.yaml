@@ -21,3 +21,4 @@ spec:
   values:
     crds:
       create: true
+    priorityClassName: infrastructure

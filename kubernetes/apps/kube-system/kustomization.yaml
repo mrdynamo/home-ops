@@ -15,6 +15,7 @@ resources:
   - ./intel-gpu-resource-driver/ks.yaml
   - ./ksgate/ks.yaml
   - ./node-feature-discovery/ks.yaml
+  - ./priority-classes/ks.yaml
   - ./nvidia-k8s-device-plugin/ks.yaml
   - ./metrics-server/ks.yaml
   - ./reflector/ks.yaml

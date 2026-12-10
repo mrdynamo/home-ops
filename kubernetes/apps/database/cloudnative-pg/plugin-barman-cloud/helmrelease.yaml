@@ -18,3 +18,5 @@ spec:
         matchOIDCIdentity:
           - issuer: '^https://token\.actions\.githubusercontent\.com$'
             subject: '^https://github\.com/cloudnative-pg/charts/\.github/workflows/release-publish\.yml@refs/heads/main$'
+  values:
+    priorityClassName: infrastructure

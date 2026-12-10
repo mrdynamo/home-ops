@@ -112,6 +112,7 @@ spec:
             resources: *resources
             securityContext: *securityContext
     defaultPodOptions:
+      priorityClassName: infrastructure
       securityContext:
         runAsNonRoot: true
         runAsUser: 999

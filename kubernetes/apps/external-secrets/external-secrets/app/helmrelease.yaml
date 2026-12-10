@@ -21,9 +21,11 @@ spec:
   values:
     installCRDs: true
     leaderElect: true
+    priorityClassName: &priorityClassName infrastructure
     image:
       repository: ghcr.io/external-secrets/external-secrets
     webhook:
+      priorityClassName: *priorityClassName
       certManager:
         enabled: true
         cert:
@@ -36,6 +38,7 @@ spec:
         enabled: true
         interval: 1m
     certController:
+      priorityClassName: *priorityClassName
       image:
         repository: ghcr.io/external-secrets/external-secrets
       serviceMonitor:

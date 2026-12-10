@@ -1,0 +1,30 @@
+---
+# Cluster-wide priority tiers. Pods that name a class that doesn't exist are rejected at
+# creation, so these are never pruned, and bootstrap applies this file before its Helm
+# releases (bootstrap/mod.just, "resources" stage).
+#
+#   system-node-critical / system-cluster-critical  built in (Cilium, CoreDNS, Flux)
+#   longhorn-critical   1000000000                  Longhorn's own
+#   infrastructure         9999999                  what logins, secrets, certs and the
+#                                                   shared Postgres need to come back
+#   home-prod                77777                  important apps
+#   (none)                       0                  everything else
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: infrastructure
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+value: 9999999
+globalDefault: false
+description: "This priority class should be used for high priority infrastructure only."
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: home-prod
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+value: 77777
+globalDefault: false
+description: "This priority class should be used for high priority 'prod' workloads."

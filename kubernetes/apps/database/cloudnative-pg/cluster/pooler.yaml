@@ -41,6 +41,11 @@ spec:
 
   instances: 2
   type: rw
+  template:
+    spec:
+      # Required by the CRD; CNPG adds its own pgbouncer container.
+      containers: []
+      priorityClassName: infrastructure
   pgbouncer:
     poolMode: session
 

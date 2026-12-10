@@ -90,6 +90,10 @@ resources:
     if ! just template "{{ bootstrap_dir }}/resources.yaml.j2" | kubectl apply --server-side --field-manager flux-client-side-apply -f -; then \
         just log fatal "Failed to apply resources" "stage" "$0"; \
     fi;
+    # The Helm releases in the apps stage set priorityClassName, and pods that name a missing class are rejected.
+    if ! kubectl apply --server-side --field-manager flux-client-side-apply -f "{{ kubernetes_dir }}/apps/kube-system/priority-classes/app/priorityclass.yaml"; then \
+        just log fatal "Failed to apply priority classes" "stage" "$0"; \
+    fi;
 
 [doc('Apply Helmfile CRDs')]
 crds:

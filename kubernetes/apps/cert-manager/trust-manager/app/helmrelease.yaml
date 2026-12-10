@@ -14,6 +14,7 @@ spec:
         tag: v0.26.0
         digest: sha256:946c6e52f0a6e251c81102de83ffc6e0b11446193bed8670d4cdbfd3cecbc2e8
   values:
+    priorityClassName: infrastructure
     secretTargets:
       enabled: true
       authorizedSecrets:
