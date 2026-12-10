@@ -51,9 +51,9 @@ spec:
           mem_buf_limit 32MB
           skip_long_lines on
 
-        # Talos ships to these through the fluent-bit-talos LoadBalancer (service.yaml).
+        # Talos ships to these through the fluent-bit-talos ClusterIP (service.yaml).
         [INPUT]
-          name udp
+          name tcp
           alias talos-service
           listen 0.0.0.0
           port 10001
@@ -62,7 +62,7 @@ spec:
           source_address_key source_address
 
         [INPUT]
-          name udp
+          name tcp
           alias talos-kernel
           listen 0.0.0.0
           port 10002
@@ -123,7 +123,7 @@ spec:
         [PARSER]
           name source_address
           format regex
-          regex ^(?:udp://)?(?<node_ip>[^:]+)
+          regex ^(?:(?:tcp|udp)://)?(?<node_ip>[^:]+)
 
         [PARSER]
           name containerd

@@ -1,11 +1,13 @@
 ---
-# Talos sends these from the host network, where *.svc.cluster.local does not resolve
-# (the host resolver is 1.1.1.1), so they go to the fixed LoadBalancer IP of
-# kubernetes/apps/observability/fluent-bit/app/service.yaml.
+# Talos sends these from the host network, where *.svc.cluster.local does not resolve (the host
+# resolver is 1.1.1.1), so they go to the pinned ClusterIP of
+# kubernetes/apps/observability/fluent-bit/app/service.yaml. Cilium rewrites the connect() to a
+# fluent-bit pod. Use TCP: Talos starts logging at boot, before Cilium runs, and over TCP that
+# early connect fails and is retried; a UDP socket would silently stay pointed at nothing.
 machine:
   logging:
     destinations:
-      - endpoint: "udp://192.168.30.131:10001/"
+      - endpoint: "tcp://10.43.0.131:10001/"
         format: "json_lines"
         extraTags:
           node: {{ .Node.Host }}
@@ -16,4 +18,4 @@ machine:
 apiVersion: v1alpha1
 kind: KmsgLogConfig
 name: fluent-bit
-url: udp://192.168.30.131:10002/
+url: tcp://10.43.0.131:10002/

@@ -1,16 +1,19 @@
 ---
-# Talos ships its service and kernel logs from the host network, where cluster DNS names
-# don't resolve (the host resolver is 1.1.1.1), so give the UDP inputs a fixed address.
-# Referenced by talos/all/11-machine-logging.yaml.tpl.
+# Talos ships its service and kernel logs here over TCP (talos/all/11-machine-logging.yaml.tpl).
+# Talos can't resolve cluster DNS, so the ClusterIP is pinned. It is only reachable from inside
+# the cluster: Cilium rewrites the node's connect() to a fluent-bit pod. Before Cilium is up at
+# boot the connect fails and Talos retries until it succeeds, which is why this is TCP: a UDP
+# socket opened before Cilium never gets redirected and never reports an error.
 apiVersion: v1
 kind: Service
 metadata:
   name: fluent-bit-talos
   annotations:
-    lbipam.cilium.io/ips: 192.168.30.131
+    # spec.clusterIP is immutable; let Flux recreate the Service if it ever changes.
+    kustomize.toolkit.fluxcd.io/force: Enabled
 spec:
-  type: LoadBalancer
-  externalTrafficPolicy: Cluster
+  type: ClusterIP
+  clusterIP: 10.43.0.131
   selector:
     app.kubernetes.io/instance: fluent-bit
     app.kubernetes.io/name: fluent-bit
@@ -18,8 +21,8 @@ spec:
     - name: talos-service
       port: 10001
       targetPort: 10001
-      protocol: UDP
+      protocol: TCP
     - name: talos-kernel
       port: 10002
       targetPort: 10002
-      protocol: UDP
+      protocol: TCP
