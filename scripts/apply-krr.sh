@@ -103,21 +103,33 @@ spec:
       claimName: ${KRR_PVC_NAME}
 YAML
 
-kubectl apply -f "$POD_MANIFEST"
-	kubectl wait --for=condition=Ready pod/krr-fetch -n "$KRR_PVC_NS" --timeout=30s
+	# A krr-fetch pod left over from an earlier interrupted/failed run will have
+	# exited after its sleep (phase Succeeded) and can never become Ready again;
+	# `kubectl apply` would just report "configured" and the wait would time out.
+	# Always start from a fresh pod.
+	kubectl delete pod krr-fetch -n "$KRR_PVC_NS" --ignore-not-found --wait=true >/dev/null 2>&1 || true
+
+	# Delete the pod on any exit from here on (including failures and Ctrl-C),
+	# so a failed run doesn't leave a stale pod behind.
+	cleanup() {
+		rm -rf "$TMPDIR"
+		kubectl delete pod krr-fetch -n "$KRR_PVC_NS" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+	}
+
+	kubectl apply -f "$POD_MANIFEST"
+	# The RWO Longhorn volume has to detach from the KRR job's node and attach
+	# to this pod's node, which can take well over 30s.
+	if ! kubectl wait --for=condition=Ready pod/krr-fetch -n "$KRR_PVC_NS" --timeout=180s; then
+		echo "ERROR: pod krr-fetch did not become Ready" >&2
+		kubectl get events -n "$KRR_PVC_NS" --field-selector involvedObject.name=krr-fetch --sort-by=.lastTimestamp >&2 || true
+		exit 2
+	fi
 
 	LOCAL_KRR="$TMPDIR/krr.json"
 	if ! kubectl cp "${KRR_PVC_NS}/krr-fetch:/data/krr.json" "$LOCAL_KRR" >/dev/null 2>&1; then
 		echo "ERROR: failed to copy /data/krr.json from PVC ${KRR_PVC_NAME} in namespace ${KRR_PVC_NS}" >&2
-		kubectl delete pod krr-fetch -n "$KRR_PVC_NS" --ignore-not-found >/dev/null 2>&1 || true
 		exit 2
 	fi
-
-	# Ensure we delete the pod on cleanup
-	cleanup() {
-		rm -rf "$TMPDIR"
-		kubectl delete pod krr-fetch -n "$KRR_PVC_NS" --ignore-not-found >/dev/null 2>&1 || true
-	}
 
 	NEW_ARGS+=("--krr-json" "$LOCAL_KRR")
 fi
