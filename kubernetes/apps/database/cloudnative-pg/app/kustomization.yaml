@@ -7,6 +7,10 @@ resources:
   - ./grafanadashboard.yaml
   - ./helmrelease.yaml
   # - ./prometheusrule.yaml
+configMapGenerator:
+  - name: cloudnative-pg-pooler
+    files:
+      - dashboard.json=./resources/pooler-dashboard.json
 generatorOptions:
   disableNameSuffixHash: true
   annotations:
