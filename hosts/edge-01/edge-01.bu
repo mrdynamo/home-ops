@@ -6,7 +6,11 @@
 # (the data disk survives). Container changes go through compose.yaml instead.
 #
 # Build (SSH keys come from a local directory, never from Git):
-#   keys=$(mktemp -d) && ssh-add -L > "$keys/authorized_keys"   # trim to the keys you want
+#   op item list --categories "SSH Key"                  # find the item names
+#   keys=$(mktemp -d)
+#   for item in "<ssh-key-item>" "<another-ssh-key-item>"; do
+#     op item get "$item" --fields "public key"
+#   done > "$keys/authorized_keys"
 #   docker run --rm -i -v "$keys:/files:ro" quay.io/coreos/butane:release \
 #     --strict --files-dir /files < hosts/edge-01/edge-01.bu > /tmp/edge-01.ign
 #   rm -rf "$keys"
