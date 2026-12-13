@@ -51,23 +51,15 @@ blocking:
         *.captive.roku.com
   allowlists:
     ads:
-      # Names the lists above block that something here needs.
+      # Names the lists above block that something here breaks without:
+      # Rakuten cashback (ecbsn.com is Ebates), Branch app links, Netflix.
       - |
-        *.plex.tv
         *.rakuten.com
-        *.sentry.io
-        *.split.io
-        api.iterable.com
-        api2.amplitude.com
         api3.branch.io
-        app-measurement.com
         cdn.branch.io
-        downloads.sentry-cdn.com
         events.engager.ecbsn.com
         ichnaea.netflix.com
         rat.rakuten.co.jp
-        s1.sentry-cdn.com
-        watson.telemetry.microsoft.com
   # "private" is an allowlist-only group from private.yaml. Blocky checks a client's
   # allowlists across all its groups, and only blocks everything else when every one
   # of its groups is allowlist-only, so "ads" keeps that from happening here.
