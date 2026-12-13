@@ -1,0 +1,39 @@
+# edge-01 containers. edge-deploy.timer applies this file from main every 10 minutes
+# (see edge-01.bu). Renovate updates the pinned images.
+# Upstream reference: https://github.com/ZoeyVid/NPMplus/blob/develop/compose.yaml
+name: edge
+
+services:
+  npmplus:
+    container_name: npmplus
+    image: docker.io/zoeyvid/npmplus:2026-12-09-r2@sha256:9a148e06f8e3a4d86dc5e41a692a430eca65f93d50db34bc841c1c2b4666e391
+    restart: unless-stopped
+    # Host networking: 443/tcp (proxy) and 81/tcp (admin UI, https). UniFi limits 81 to the
+    # admin network (1.1.3.b); the WAN forward only sends 443 from Cloudflare ranges.
+    network_mode: host
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - SETGID
+    security_opt:
+      - no-new-privileges=true
+    environment:
+      TZ: America/Chicago
+      # Real client IPs from Cloudflare (replaces the 0.4.2 server_proxy.conf include).
+      TRUST_CLOUDFLARE: "true"
+      # Cloudflare connects on 443 only (Full strict), and certificates use the DNS challenge.
+      DISABLE_HTTP: "true"
+      # Let's Encrypt's 90-day profile. NPMplus defaults to 6-day "shortlived" certificates,
+      # which leave days, not weeks, to notice a failing renewal.
+      ACME_PROFILE: classic
+      # Access logs to /data/nginx/logs (for 0.4.4 checks now, CrowdSec in Phase 2).
+      LOGROTATE: "true"
+      LOGROTATIONS: "14"
+    volumes:
+      - /var/mnt/data/npmplus:/data
+      # One-time migration from upstream NPM: NPMplus moves these certificates into /data on
+      # first start. Remove this line in a follow-up commit once 1.1.7 is verified.
+      - /var/mnt/data/migrate/letsencrypt:/etc/letsencrypt
+
+  # Phase 2 (2.2.2): CrowdSec agent + AppSec, credentials from /etc/edge/edge.env.
