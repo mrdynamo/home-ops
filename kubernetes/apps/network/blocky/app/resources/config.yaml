@@ -1,0 +1,128 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/0xERR0R/blocky/v0.38.0/docs/config.schema.json
+#
+# Blocky config, public part. Blocky reads every YAML file in /app/config and
+# merges them in name order (maps merge key by key, lists are replaced):
+#   config.yaml      this file (ConfigMap blocky-config; Flux fills in SECRET_DOMAIN)
+#   private.yaml     1Password Document "blocky" (Secret blocky-secret; edit: scripts/blocky-private-edit.sh):
+#                      conditional.mapping for ad., local. and the reverse zones (DCs, UniFi gateway),
+#                      clientLookup.upstream (UniFi gateway),
+#                      blocking.allowlists.private (sensitive allow entries only)
+#   zz-clients.yaml  UniFi client aliases (ConfigMap blocky-clients, CronJob blocky-clients-sync)
+# docs/dns-blocky-migration.md (D3)
+ports:
+  dns: 5353
+  http: 4000
+connectIPVersion: v4
+log:
+  level: info
+
+upstreams:
+  strategy: parallel_best
+  groups:
+    default:
+      - tcp-tls:1.1.1.1:853#cloudflare-dns.com
+      - tcp-tls:1.0.0.1:853#cloudflare-dns.com
+
+# The most specific mapping wins, so ad. and local. (private.yaml) go to the
+# DCs and the rest of the domain to k8s-gateway, which falls through to public DNS.
+conditional:
+  mapping:
+    ${SECRET_DOMAIN}: k8s-gateway.network.svc.cluster.local
+
+blocking:
+  denylists:
+    ads:
+      # HaGeZi, "Wildcard Asterisk" format (HaGeZi's format for Blocky): *.name blocks
+      # the name and every subdomain. docs/dns-blocky-migration.md (D3.3) has the choices.
+      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.txt
+      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.medium.txt
+      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw.txt
+      # Device telemetry (native trackers): Fire TV, Samsung and LG TVs, Roku, Windows/Office
+      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.amazon.txt
+      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.samsung.txt
+      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.lgwebos.txt
+      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.roku.txt
+      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.winoffice.txt
+      # Own entries. Plain names match exactly; *.example.com also matches subdomains.
+      # The same goes for allow entries: an exact name does not unblock subdomains of a *. deny.
+      - |
+        iosantiabuse-pa.googleapis.com
+        *.ads.roku.com
+        *.captive.roku.com
+        *.cloudservices.roku.com
+        *.logs.roku.com
+  allowlists:
+    ads:
+      - |
+        *.1password.com
+        *.plex.direct
+        *.plex.tv
+        *.rakuten.com
+        *.sentry.io
+        *.split.io
+        amzn.to
+        api.engager.ecbsn.com
+        api.iterable.com
+        api.segment.io
+        api.uca.cloud.unity3d.com
+        api2.amplitude.com
+        api3.branch.io
+        apituner.ecbsn.com
+        app-measurement.com
+        cdn.branch.io
+        cdn.jsdelivr.net
+        d.updater.i4.cn
+        dldir1.qq.com
+        downloads.sentry-cdn.com
+        events.engager.ecbsn.com
+        ffconf.ecbsn.com
+        gfwsl.geforce.com
+        go.veeam.com
+        ichnaea.netflix.com
+        js.recurly.com
+        mandrillapp.com
+        netflix.com
+        onesignal.com
+        rat.rakuten.co.jp
+        raw.githubusercontent.com
+        s1.sentry-cdn.com
+        s3.amazonaws.com
+        sdf-api.cbssports.cloud
+        settings-win.data.microsoft.com
+        trackr.fr
+        ue.flipboard.com
+        watson.telemetry.microsoft.com
+        www.opensubtitles.org
+        www.tkqlhce.com
+        zoneactu.fr
+  # "private" is an allowlist-only group from private.yaml. Blocky checks a client's
+  # allowlists across all its groups, and only blocks everything else when every one
+  # of its groups is allowlist-only, so "ads" keeps that from happening here.
+  clientGroupsBlock:
+    default:
+      - ads
+      - private
+  blockType: zeroIp
+  blockTTL: 1m
+  loading:
+    refreshPeriod: 24h
+    downloads:
+      timeout: 2m
+      attempts: 3
+
+caching:
+  prefetching: true
+
+prometheus:
+  enable: true
+  path: /metrics
+
+# No type: queries go to the console (pod logs), with client names.
+queryLog:
+  fields:
+    - clientIP
+    - clientName
+    - question
+    - responseReason
+    - responseAnswer
+    - duration

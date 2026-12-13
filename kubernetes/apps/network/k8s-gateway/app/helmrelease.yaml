@@ -34,7 +34,8 @@ spec:
               apex k8s-gateway.network
               ttl 300
               resources HTTPRoute Service
-              fallthrough in-addr.arpa ip6.arpa
+              # Names it doesn't know in the domain go on to forward (public DNS) instead of NXDOMAIN.
+              fallthrough in-addr.arpa ip6.arpa ${SECRET_DOMAIN}
           - name: log
           - name: errors
           - name: health
