@@ -11,7 +11,8 @@
   "editor.stickyScroll.enabled": false,
   "explorer.autoReveal": true,
   "files.associations": {
-    "**/*.json5": "json5"
+    "**/*.json5": "json5",
+    "**/*.bu": "yaml"
   },
   "files.trimTrailingWhitespace": true,
   "material-icon-theme.files.associations": {

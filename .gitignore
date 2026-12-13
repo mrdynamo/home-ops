@@ -2,6 +2,8 @@
 *.crt
 *.pub
 *.key
+authorized_keys
+*.ign
 *.decrypted~*.yaml
 *.render-tmp
 /age.pq.key

@@ -1,0 +1,129 @@
+# yaml-language-server: $schema=https://relativ-it.github.io/Butane-Schemas/Butane-Schema.json
+# Butane config for edge-01, the home edge proxy (Flatcar Container Linux on ESXi, DMZ zone).
+# See docs/external-exposure-hardening.md section 1.1 and Appendix A.
+#
+# Applied once, at first boot. OS changes mean editing this file and rebuilding the VM
+# (the data disk survives). Container changes go through compose.yaml instead.
+#
+# Build (SSH keys come from a local directory, never from Git):
+#   keys=$(mktemp -d) && ssh-add -L > "$keys/authorized_keys"   # trim to the keys you want
+#   docker run --rm -i -v "$keys:/files:ro" quay.io/coreos/butane:release \
+#     --strict --files-dir /files < hosts/edge-01/edge-01.bu > /tmp/edge-01.ign
+#   rm -rf "$keys"
+#
+# No IPs, keys or secrets here (public repo):
+#   - Addressing comes from DHCP: give edge-01 a fixed IP in UniFi, and set the edge network's
+#     DHCP DNS server to 1.1.1.1 so the DMZ needs no hole to internal DNS.
+#   - Secrets live only in /etc/edge/edge.env on the host (scp, root, 0600).
+variant: flatcar
+version: 1.1.0
+
+passwd:
+  users:
+    - name: core
+      # One public key per line; as many as you like. Read from --files-dir at build time.
+      ssh_authorized_keys_local:
+        - authorized_keys
+
+storage:
+  disks:
+    # Second VMDK (10 GB) for NPMplus data. On a PVSCSI/LSI controller it's /dev/sdb;
+    # on an NVMe controller it would be /dev/nvme0n2.
+    - device: /dev/sdb
+      wipe_table: false
+      partitions:
+        - number: 1
+          label: edge-data
+  filesystems:
+    - device: /dev/disk/by-partlabel/edge-data
+      format: ext4
+      wipe_filesystem: false # keep data across rebuilds
+      path: /var/mnt/data
+      with_mount_unit: true
+  directories:
+    - path: /etc/edge
+      mode: 0700
+  files:
+    - path: /etc/hostname
+      mode: 0644
+      contents:
+        inline: edge-01
+    - path: /etc/flatcar/update.conf
+      overwrite: true
+      mode: 0644
+      contents:
+        inline: |
+          GROUP=stable
+          REBOOT_STRATEGY=reboot
+          LOCKSMITHD_REBOOT_WINDOW_START=04:00
+          LOCKSMITHD_REBOOT_WINDOW_LENGTH=1h
+    - path: /etc/docker/daemon.json
+      mode: 0644
+      contents:
+        inline: |
+          { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
+    # Docker Compose sysext, from the Flatcar sysext-bakery docs (docs/docker_compose.md).
+    # Only used for the first boot; systemd-sysupdate keeps it current afterwards.
+    - path: /opt/extensions/docker-compose/docker-compose-5.8.1-x86-64.raw
+      mode: 0644
+      contents:
+        source: https://extensions.flatcar.org/extensions/docker-compose-5.8.1-x86-64.raw
+    - path: /etc/sysupdate.docker-compose.d/docker-compose.conf
+      contents:
+        source: https://extensions.flatcar.org/extensions/docker-compose.conf
+    - path: /etc/sysupdate.d/noop.conf
+      contents:
+        source: https://extensions.flatcar.org/extensions/noop.conf
+  links:
+    - path: /etc/extensions/docker-compose.raw
+      target: /opt/extensions/docker-compose/docker-compose-5.8.1-x86-64.raw
+      hard: false
+
+systemd:
+  units:
+    # Start Docker at boot so containers with restart: unless-stopped come straight back
+    # after an update reboot, without waiting for edge-deploy.timer.
+    - name: docker.service
+      enabled: true
+    - name: systemd-sysupdate.timer
+      enabled: true
+    - name: systemd-sysupdate.service
+      dropins:
+        - name: docker-compose.conf
+          contents: |
+            [Service]
+            ExecStartPre=/usr/lib/systemd/systemd-sysupdate -C docker-compose update
+            # The bakery snippet requests a reboot here; compose is a plain CLI binary,
+            # so re-merging the extensions is enough.
+            ExecStartPost=/usr/bin/systemd-sysext refresh
+    - name: edge-deploy.service
+      contents: |
+        [Unit]
+        Description=Pull hosts/edge-01 from Git and apply compose.yaml
+        After=docker.service network-online.target var-mnt-data.mount
+        Wants=network-online.target
+        Requires=docker.service var-mnt-data.mount
+        # Deploy gate: nothing starts until /etc/edge/edge.env exists. Create it only
+        # after the NPM data has been restored (1.1.7), so NPMplus never initialises an
+        # empty instance first.
+        ConditionPathExists=/etc/edge/edge.env
+
+        [Service]
+        Type=oneshot
+        Environment=GIT_IMAGE=docker.io/alpine/git:2.56.1@sha256:e4b3f90659bd0bb4f68a3ebbefe976ec5d7b65e9299ec7f11448ecb876b719ec
+        ExecStartPre=/bin/sh -c 'test -d /var/mnt/data/repo/.git || /usr/bin/docker run --rm -v /var/mnt/data:/w -w /w $GIT_IMAGE clone --depth 1 --filter=blob:none --sparse https://github.com/mrdynamo/home-ops.git repo'
+        ExecStartPre=/usr/bin/docker run --rm -v /var/mnt/data/repo:/git -w /git $GIT_IMAGE sparse-checkout set hosts/edge-01
+        ExecStartPre=/usr/bin/docker run --rm -v /var/mnt/data/repo:/git -w /git $GIT_IMAGE pull --ff-only
+        ExecStart=/usr/bin/docker compose -f /var/mnt/data/repo/hosts/edge-01/compose.yaml --env-file /etc/edge/edge.env up -d --remove-orphans
+    - name: edge-deploy.timer
+      enabled: true
+      contents: |
+        [Unit]
+        Description=Apply hosts/edge-01 from Git every 10 minutes
+
+        [Timer]
+        OnBootSec=2min
+        OnUnitActiveSec=10min
+
+        [Install]
+        WantedBy=timers.target
