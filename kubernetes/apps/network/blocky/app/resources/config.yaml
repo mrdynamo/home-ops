@@ -43,58 +43,31 @@ blocking:
       - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.lgwebos.txt
       - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.roku.txt
       - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.winoffice.txt
-      # Own entries. Plain names match exactly; *.example.com also matches subdomains.
+      # Own entries: only names the lists above don't already block.
+      # Plain names match exactly; *.example.com also matches subdomains.
       # The same goes for allow entries: an exact name does not unblock subdomains of a *. deny.
       - |
         iosantiabuse-pa.googleapis.com
-        *.ads.roku.com
         *.captive.roku.com
-        *.cloudservices.roku.com
-        *.logs.roku.com
   allowlists:
     ads:
+      # Names the lists above block that something here needs.
       - |
-        *.1password.com
-        *.plex.direct
         *.plex.tv
         *.rakuten.com
         *.sentry.io
         *.split.io
-        amzn.to
-        api.engager.ecbsn.com
         api.iterable.com
-        api.segment.io
-        api.uca.cloud.unity3d.com
         api2.amplitude.com
         api3.branch.io
-        apituner.ecbsn.com
         app-measurement.com
         cdn.branch.io
-        cdn.jsdelivr.net
-        d.updater.i4.cn
-        dldir1.qq.com
         downloads.sentry-cdn.com
         events.engager.ecbsn.com
-        ffconf.ecbsn.com
-        gfwsl.geforce.com
-        go.veeam.com
         ichnaea.netflix.com
-        js.recurly.com
-        mandrillapp.com
-        netflix.com
-        onesignal.com
         rat.rakuten.co.jp
-        raw.githubusercontent.com
         s1.sentry-cdn.com
-        s3.amazonaws.com
-        sdf-api.cbssports.cloud
-        settings-win.data.microsoft.com
-        trackr.fr
-        ue.flipboard.com
         watson.telemetry.microsoft.com
-        www.opensubtitles.org
-        www.tkqlhce.com
-        zoneactu.fr
   # "private" is an allowlist-only group from private.yaml. Blocky checks a client's
   # allowlists across all its groups, and only blocks everything else when every one
   # of its groups is allowlist-only, so "ads" keeps that from happening here.
