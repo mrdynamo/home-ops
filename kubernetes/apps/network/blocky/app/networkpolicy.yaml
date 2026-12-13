@@ -1,0 +1,66 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# Blocky answers the LAN and reaches only: CoreDNS, k8s-gateway, private DNS
+# servers (DCs, UniFi gateway), Cloudflare DoT, and HTTPS for block lists.
+# Client source IPs survive the LoadBalancer (DSR), so LAN ranges match here.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: blocky
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: blocky
+      app.kubernetes.io/controller: blocky
+  ingress:
+    - fromCIDR:
+        - 192.168.0.0/16
+        - 10.0.0.0/8
+      toPorts:
+        - ports:
+            - port: "5353"
+              protocol: UDP
+            - port: "5353"
+              protocol: TCP
+    - fromEntities:
+        - cluster
+      toPorts:
+        - ports:
+            - port: "5353"
+              protocol: UDP
+            - port: "5353"
+              protocol: TCP
+            - port: "4000"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            app.kubernetes.io/name: k8s-gateway
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    # Conditional forwarding (DCs) and client-name PTR lookups (UniFi gateway)
+    - toCIDR:
+        - 192.168.0.0/16
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toCIDR:
+        - 1.1.1.1/32
+        - 1.0.0.1/32
+      toPorts:
+        - ports:
+            - port: "853"
+              protocol: TCP
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

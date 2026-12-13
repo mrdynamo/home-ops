@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./externalsecret.yaml
+  - ./helmrelease.yaml
+  - ./networkpolicy.yaml
+  - ./grafanadashboard.yaml
+  - ./clients-sync.yaml
+configMapGenerator:
+  # Flux substitutes ${SECRET_DOMAIN} in this one.
+  - name: blocky-config
+    files:
+      - config.yaml=./resources/config.yaml
+  - name: blocky-clients-sync
+    files:
+      - sync-clients.sh=./resources/sync-clients.sh
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+generatorOptions:
+  disableNameSuffixHash: true

@@ -1,0 +1,148 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app blocky
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+      ref:
+        tag: 5.4.0
+        digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/bjw-s-labs/helm-charts/\.github/workflows/chart-release-steps\.yaml@refs/heads/main$'
+  values:
+    controllers:
+      *app :
+        replicas: 2
+        strategy: RollingUpdate
+        rollingUpdate:
+          maxUnavailable: 0
+          maxSurge: 1
+        podDisruptionBudget:
+          minAvailable: 1
+        # Restarts on config changes (1Password values, UniFi aliases via blocky-clients).
+        annotations:
+          reloader.stakater.com/auto: "true"
+        pod:
+          priorityClassName: infrastructure
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: *app
+                  app.kubernetes.io/controller: *app
+        containers:
+          app:
+            image:
+              repository: ghcr.io/0xerr0r/blocky
+              tag: v0.38.0@sha256:04a5467be7b950b04e0070a50bf6d5e8b701f60ca58dc5753f514390dc884092
+            env:
+              TZ: America/Chicago
+              # A folder: Blocky merges every *.yaml in it in name order (resources/config.yaml header).
+              BLOCKY_CONFIG_FILE: /app/config
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["/app/blocky", "healthcheck", "--port", "5353"]
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness: *probes
+              # The DNS port only opens once all block lists are loaded.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["/app/blocky", "healthcheck", "--port", "5353"]
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 60
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              # Mostly the block lists (~0.6M entries). Tune after a week of metrics.
+              limits:
+                memory: 768Mi
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 100
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        forceRename: *app
+        controller: *app
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 192.168.30.205
+        # Cilium load-balances in DSR mode, so Blocky still sees real client IPs.
+        externalTrafficPolicy: Cluster
+        ports:
+          dns-tcp:
+            port: 53
+            targetPort: 5353
+            protocol: TCP
+          dns-udp:
+            port: 53
+            targetPort: 5353
+            protocol: UDP
+      metrics:
+        forceRename: blocky-metrics
+        controller: *app
+        ports:
+          http:
+            port: 4000
+    serviceMonitor:
+      app:
+        serviceName: blocky-metrics
+        endpoints:
+          - port: http
+            scheme: http
+            path: /metrics
+            interval: 30s
+            scrapeTimeout: 10s
+    persistence:
+      # subPath mounts: a whole-volume mount would show Blocky each file twice
+      # (the ..data directories), and Reloader restarts the pods on change anyway.
+      config:
+        type: configMap
+        name: blocky-config
+        globalMounts:
+          - path: /app/config/config.yaml
+            subPath: config.yaml
+            readOnly: true
+      private:
+        type: secret
+        name: blocky-secret
+        globalMounts:
+          - path: /app/config/private.yaml
+            subPath: private.yaml
+            readOnly: true
+      clients:
+        type: configMap
+        name: blocky-clients
+        globalMounts:
+          - path: /app/config/zz-clients.yaml
+            subPath: zz-clients.yaml
+            readOnly: true
