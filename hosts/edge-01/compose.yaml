@@ -32,8 +32,5 @@ services:
       LOGROTATIONS: "14"
     volumes:
       - /var/mnt/data/npmplus:/data
-      # One-time migration from upstream NPM: NPMplus moves these certificates into /data on
-      # first start. Remove this line in a follow-up commit once 1.1.7 is verified.
-      - /var/mnt/data/migrate/letsencrypt:/etc/letsencrypt
 
   # Phase 2 (2.2.2): CrowdSec agent + AppSec, credentials from /etc/edge/edge.env.
