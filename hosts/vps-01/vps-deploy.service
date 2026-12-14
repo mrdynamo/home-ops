@@ -1,0 +1,18 @@
+# Installed on vps-01 as /etc/systemd/system/vps-deploy.service (see README.md).
+# Pulls hosts/vps-01 from Git and applies compose.yaml; vps-deploy.timer runs it every 10 minutes.
+[Unit]
+Description=Pull hosts/vps-01 from Git and apply compose.yaml
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+# Deploy gate: nothing is applied until /etc/vps/vps.env exists. Create it only at cutover,
+# after the previous proxy has been stopped (its ports would clash).
+ConditionPathExists=/etc/vps/vps.env
+
+[Service]
+Type=oneshot
+TimeoutStartSec=15min
+ExecStartPre=/bin/sh -c 'test -d /srv/vps/repo/.git || /usr/bin/git clone --depth 1 --filter=blob:none --sparse https://github.com/mrdynamo/home-ops.git /srv/vps/repo'
+ExecStartPre=/usr/bin/git -C /srv/vps/repo sparse-checkout set hosts/vps-01
+ExecStartPre=/usr/bin/git -C /srv/vps/repo pull --ff-only
+ExecStart=/usr/bin/docker compose -f /srv/vps/repo/hosts/vps-01/compose.yaml --env-file /etc/vps/vps.env up -d --remove-orphans
