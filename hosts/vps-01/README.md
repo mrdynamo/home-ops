@@ -27,7 +27,7 @@ below use `<PLACEHOLDERS>`.
 
 ## Install and cutover
 
-NPMplus starts empty: the three proxy hosts and two certificates are recreated by hand, so there is no
+NPMplus starts empty: the three proxy hosts and their certificate (one wildcard) are recreated by hand, so there is no
 database migration (an NPM 2.17 database needs an NPMplus `develop` build to migrate).
 
 ### A. Prepare (any time, no impact on the running proxy)
@@ -150,31 +150,39 @@ database migration (an NPM 2.17 database needs an NPMplus `develop` build to mig
 
 5. **Settings → Default Site → No Response (444)** → Save (as 0.7.7).
 
-6. Create the certificates. For each certificate in A.7's output:
+6. Create the certificate. As of 2026-12-13 (A.7) there is one: a wildcard for the domain, used by all three hosts.
    1. **SSL Certificates → Add SSL Certificate → Let's Encrypt** (NPMplus may call it **Add Certificate**).
-   2. **Domain Names**: the certificate's domain names from A.7.
+   2. **Domain Names**: `*.<domain>`
    3. Turn on **Use a DNS Challenge**. **DNS Provider**: Cloudflare.
    4. **Credentials File Content**: replace the example with `dns_cloudflare_api_token = <token from A.8>`.
    5. Leave **Propagation Seconds** empty. Accept the terms. **Save**.
    6. Wait for it to finish (up to 2 minutes). It must show an expiry date about 90 days out.
 
-7. Create the proxy hosts. For each proxy host in A.7's output, **Hosts → Proxy Hosts → Add Proxy Host**:
+7. Create the proxy hosts: `emby.<domain>`, `plex.<domain>` and `dispatcharr.<domain>`, all with the same settings (A.7, 2026-12-13). For each, **Hosts → Proxy Hosts → Add Proxy Host**:
    - **Details** tab:
-     - **Domain Names**: `domain_names`
-     - **Scheme**: `forward_scheme`
-     - **Forward Hostname / IP**: `forward_host`
-     - **Forward Port**: `forward_port`
-     - **Cache Assets**: on if `caching_enabled` is 1
-     - **Block Common Exploits**: on if `block_exploits` is 1
-     - **Websockets Support**: on if `allow_websocket_upgrade` is 1
-   - **Custom Locations** tab: one entry per item in `locations` (usually none).
+     - **Domain Names**: the one host name
+     - **Scheme**: `https`
+     - **Forward Hostname / IP**: `192.168.30.204` (the `external-vps` gateway)
+     - **Forward Port**: `443`
+     - **Cache Assets**: off
+     - **Block Common Exploits**: on
+     - **Websockets Support**: on
+     - **Access List**: none (Publicly Accessible)
+   - **Custom Locations** tab: none.
    - **SSL** tab:
-     - **SSL Certificate**: the one from step 6 that covers this host
-     - **Force SSL**: on if `ssl_forced` is 1
-     - **HTTP/2 Support**: on if `http2_support` is 1
-     - **HSTS Enabled** / **HSTS Subdomains**: on if `hsts_enabled` / `hsts_subdomains` is 1
-   - **Advanced** tab: paste `advanced_config` exactly (if not empty).
+     - **SSL Certificate**: `*.<domain>` (step 6)
+     - **Force SSL**: on
+     - **HTTP/2 Support**: on
+     - **HSTS Enabled**: off; **HSTS Subdomains**: off
+   - **Advanced** tab, exactly these two lines. The gateway only completes TLS when the request carries the host name (SNI), and NPM doesn't send it to an IP by default:
+
+     ```nginx
+     proxy_ssl_server_name on;
+     proxy_ssl_name $host;
+     ```
+
    - **Save**. The host must show **Online**.
+   - If saving fails or the host goes **Offline** with an nginx error about a `duplicate` `proxy_ssl_server_name`, NPMplus already sets it: remove that line, keep `proxy_ssl_name $host;`, and save again.
 
 8. Verify:
    1. From your Mac, each host has a fresh certificate (replace the hostnames):
@@ -190,6 +198,14 @@ database migration (an NPM 2.17 database needs an NPMplus `develop` build to mig
    5. The VPS firewall policies still behave (hardening 0.5.6 test block).
 
 9. Update the home reverse proxy's entry for the VPS admin UI (hardening 0.7.3): scheme **https** (NPMplus serves its admin UI over https), same host and port `85`.
+
+10. After step 8 passes, turn on HSTS (browsers then refuse plain HTTP and certificate click-through for these hosts). For each of the three proxy hosts: **Edit → SSL** tab → **HSTS Enabled** on, **HSTS Subdomains** off → **Save**. Check from your Mac (replace `<domain>`):
+
+    ```sh
+    for h in emby plex dispatcharr; do printf "%-14s " "$h"; curl -sI "https://$h.<domain>/" | grep -i '^strict-transport-security' || echo "no HSTS header"; done
+    ```
+
+    Expect a `strict-transport-security: max-age=…` line for each.
 
 ### Rollback (during or after the cutover)
 
