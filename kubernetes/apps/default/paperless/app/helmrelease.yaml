@@ -39,6 +39,7 @@ spec:
               PAPERLESS_ALLOWED_HOSTS: '{{ .Release.Name }}.{{ .Release.Namespace }}.svc.cluster.local'
               PAPERLESS_PORT: &port 8000
               PAPERLESS_DATE_PARSER_LANGUAGES: en
+              PAPERLESS_COOKIE_SECURE: true
               # Tika/Gotenberg Settings
               PAPERLESS_TIKA_ENABLED: 1
               PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://paperless-gotenberg.default.svc:3000
