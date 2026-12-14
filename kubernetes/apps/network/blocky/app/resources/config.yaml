@@ -102,8 +102,11 @@ prometheus:
 # UniFi client aliases (ConfigMap blocky-clients, written by CronJob
 # blocky-clients-sync), mounted as a folder so the file updates in place.
 # Blocky re-reads it on refreshPeriod and checks it before clientLookup.upstream
-# when naming clients, so alias changes need no restart. Names are cached per
-# client IP for 1h. The entries also answer A/PTR queries for those names and IPs.
+# when naming clients, so alias changes need no restart. Each client IP's name
+# is cached for 1-2h (hard-coded; expired entries stay in use until an hourly
+# cleanup, and /api/cache/flush doesn't clear them), so a device that queries
+# before its alias is in the file shows its DHCP name until then. A restart
+# clears the cache. The entries also answer A/PTR queries for those names and IPs.
 hostsFile:
   sources:
     - /app/clients/clients.hosts
