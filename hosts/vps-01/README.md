@@ -164,15 +164,13 @@ database migration (an NPM 2.17 database needs an NPMplus `develop` build to mig
      - **Scheme**: `https`
      - **Forward Hostname / IP**: `192.168.30.204` (the `external-vps` gateway)
      - **Forward Port**: `443`
-     - **Cache Assets**: off
-     - **Block Common Exploits**: on
-     - **Websockets Support**: on
-     - **Access List**: none (Publicly Accessible)
+     - **Access List**: none (Publicly Accessible), if the field is shown
+     - NPMplus has no **Cache Assets**, **Block Common Exploits** or **Websockets Support** switches. Websockets are always on; caching was off on the old NPM; CrowdSec AppSec replaces the exploit filter in Phase 2 (hardening 2.4.5).
    - **Custom Locations** tab: none.
    - **SSL** tab:
      - **SSL Certificate**: `*.<domain>` (step 6)
      - **Force SSL**: on
-     - **HTTP/2 Support**: on
+     - **HTTP/3**: off (NPMplus always serves HTTP/2 and has no switch for it; HTTP/3 needs UDP 443, which isn't published or allowed by the security list)
      - **HSTS Enabled**: off; **HSTS Subdomains**: off
    - **Advanced** tab, exactly these two lines. The gateway only completes TLS when the request carries the host name (SNI), and NPM doesn't send it to an IP by default:
 
@@ -185,25 +183,28 @@ database migration (an NPM 2.17 database needs an NPMplus `develop` build to mig
    - If saving fails or the host goes **Offline** with an nginx error about a `duplicate` `proxy_ssl_server_name`, NPMplus already sets it: remove that line, keep `proxy_ssl_name $host;`, and save again.
 
 8. Verify:
-   1. From your Mac, each host has a fresh certificate (replace the hostnames):
+   1. From your Mac, each host has a fresh certificate. At home, split DNS sends these names to the home gateway instead of the VPS, so connect to the VPS's public IP explicitly (replace `<VPS public IP>` and `<domain>`):
 
       ```sh
-      for h in <plex-host> <emby-host> <dispatcharr-host>; do printf "%-35s " "$h"; echo | openssl s_client -connect "$h:443" -servername "$h" 2>/dev/null | openssl x509 -noout -enddate; done
+      V=<VPS public IP>; D=<domain>; for h in plex emby dispatcharr; do printf "%-14s " "$h"; echo | openssl s_client -connect "$V:443" -servername "$h.$D" 2>/dev/null | openssl x509 -noout -enddate; done
       ```
 
       Expect a `notAfter=` date about 90 days out for each.
    2. On a phone on cellular (Wi-Fi off), play something in Plex, Emby and Dispatcharr for about 30 seconds each.
+      - Emby's apps connect to the address Emby advertises, not the one you typed. If the browser works but the app hangs on "connecting", set Emby → **Settings → Network**: **Public https port** `443` and secure connections handled by the reverse proxy, then restart Emby. Emby itself doesn't listen on 443; the VPS and the cluster gateway terminate TLS. If the app still hangs, remove the server in the app and add it again with host `https://emby.<domain>` and port `443`.
    3. Real client IPs reach NPMplus: `sudo tail -n 5 /srv/vps/npmplus/nginx/logs/access.log` shows the phone's public IP, not a `172.x` Docker address.
    4. Gatus: the Plex, Emby and Dispatcharr checks stay green.
    5. The VPS firewall policies still behave (hardening 0.5.6 test block).
 
 9. Update the home reverse proxy's entry for the VPS admin UI (hardening 0.7.3): scheme **https** (NPMplus serves its admin UI over https), same host and port `85`.
 
-10. After step 8 passes, turn on HSTS (browsers then refuse plain HTTP and certificate click-through for these hosts). For each of the three proxy hosts: **Edit → SSL** tab → **HSTS Enabled** on, **HSTS Subdomains** off → **Save**. Check from your Mac (replace `<domain>`):
+10. After step 8 passes, turn on HSTS (browsers then refuse plain HTTP and certificate click-through for these hosts). For each of the three proxy hosts: **Edit → SSL** tab → **HSTS Enabled** on, **HSTS Subdomains** off → **Save**. Check from your Mac (replace `<VPS public IP>` and `<domain>`):
 
     ```sh
-    for h in emby plex dispatcharr; do printf "%-14s " "$h"; curl -sI "https://$h.<domain>/" | grep -i '^strict-transport-security' || echo "no HSTS header"; done
+    V=<VPS public IP>; D=<domain>; for h in emby plex dispatcharr; do printf "%-14s " "$h"; curl -sI --resolve "$h.$D:443:$V" "https://$h.$D/" | grep -i '^strict-transport-security' || echo "no HSTS header"; done
     ```
+
+    `--resolve` sends the request to the VPS; without it, split DNS at home sends it to the home gateway, which doesn't add the header.
 
     Expect a `strict-transport-security: max-age=…` line for each.
 
