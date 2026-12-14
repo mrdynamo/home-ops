@@ -29,6 +29,15 @@ conditional:
   mapping:
     ${SECRET_DOMAIN}: k8s-gateway.network.svc.cluster.local
 
+# Firefox's canary name: Firefox (Default Protection) turns its own DoH off when
+# this name has no address. Blocking it would not work, because blockType zeroIp
+# answers 0.0.0.0, which Firefox counts as an address. The TXT record makes this
+# name Blocky's own, so A/AAAA queries get an empty answer (filterUnmappedTypes).
+customDNS:
+  zone: |
+    $ORIGIN use-application-dns.net.
+    @ 3600 IN TXT "no-doh"
+
 blocking:
   denylists:
     ads:
@@ -46,6 +55,11 @@ blocking:
       - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/native.lgwebos.txt
       - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/native.roku.txt
       - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/native.winoffice.txt
+      # Public encrypted DNS (DoH/DoT) server names and iCloud Private Relay, so a browser
+      # or device set to its own resolver by name falls back to Blocky. Resolvers set by
+      # IP address need the UniFi firewall rule instead. Safe for the cluster: nodes,
+      # CoreDNS and cert-manager use 1.1.1.1 directly, not Blocky.
+      - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/doh.txt
       # Own entries: only names the lists above don't already block.
       # Plain names match exactly; *.example.com also matches subdomains.
       # The same goes for allow entries: an exact name does not unblock subdomains of a *. deny.
