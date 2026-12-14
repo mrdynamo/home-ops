@@ -5,6 +5,10 @@ one, so it is safe to run on a frequent schedule. Every run also deletes certifi
 stored in TrueNAS whose notAfter date is in the past (never the one in use; certificates
 TrueNAS refuses to delete, e.g. still used by a service, are logged and left in place).
 
+Talks to the JSON-RPC 2.0 API over a WebSocket (wss://<host>/api/current), which needs
+TrueNAS 25.04 or later. The REST API (/api/v2.0) raises a daily deprecation alert from
+25.10.1 and is removed in 27.
+
 Stdlib only (no pip), configured through the environment:
   TRUENAS_HOST       FQDN of the NAS
   CERT_NAME_PREFIX   prefix for the imported certificate name
@@ -19,14 +23,12 @@ import base64
 import hashlib
 import json
 import os
-import http.client
 import re
 import socket
+import ssl
+import struct
 import sys
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 from datetime import datetime, timezone
 
 HOST = os.environ["TRUENAS_HOST"]
@@ -34,7 +36,10 @@ PREFIX = os.environ["CERT_NAME_PREFIX"]
 CERT_DIR = os.environ.get("CERT_DIR", "/certs")
 API_KEY_FILE = os.environ.get("API_KEY_FILE", "/secrets/api-key")
 ADDRESS_FILE = os.environ.get("ADDRESS_FILE", "/secrets/address")
-BASE = f"https://{HOST}/api/v2.0"
+PORT = 443
+WS_PATH = "/api/current"
+WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"  # RFC 6455 handshake constant
+TIMEOUT = 30
 
 
 def log(message):
@@ -101,26 +106,6 @@ API_KEY = read(API_KEY_FILE).strip()
 ADDRESS = read(ADDRESS_FILE).strip() if os.path.exists(ADDRESS_FILE) else ""
 # Tolerate a pasted URL: only the bare IP/host is wanted (scheme and path are ignored).
 ADDRESS = re.sub(r"^[A-Za-z][A-Za-z0-9+.-]*://", "", ADDRESS).split("/")[0]
-HEADERS = {
-    "Authorization": f"Bearer {API_KEY}",
-    "Content-Type": "application/json",
-}
-
-
-class _PinnedConnection(http.client.HTTPSConnection):
-    """Dial ADDRESS but keep TLS SNI and hostname verification on the URL's host."""
-
-    def connect(self):
-        sock = socket.create_connection((ADDRESS, self.port), self.timeout)
-        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
-
-
-class _PinnedHandler(urllib.request.HTTPSHandler):
-    def https_open(self, req):
-        return self.do_open(_PinnedConnection, req, context=self._context)
-
-
-OPENER = urllib.request.build_opener(_PinnedHandler()) if ADDRESS else urllib.request.build_opener()
 
 
 def scrub(text, limit=500):
@@ -130,30 +115,142 @@ def scrub(text, limit=500):
     return text[:limit]
 
 
-def api(method, path, body=None, params=None, tolerate_disconnect=False, fatal=True):
-    url = BASE + path
-    if params:
-        url += "?" + urllib.parse.urlencode(params)
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, headers=HEADERS, method=method)
-    log(f"API {method} {path}")
+class RpcError(Exception):
+    """The middleware answered the call with a JSON-RPC error object."""
+
+
+def describe_error(error):
+    """Turn a JSON-RPC error object into one line: the reason, plus validation details."""
+    data = error.get("data") if isinstance(error.get("data"), dict) else {}
+    text = data.get("reason") or error.get("message") or "unknown error"
+    extra = data.get("extra")
+    if extra:
+        text += f" {extra}"
+    return text
+
+
+class WebSocketRpc:
+    """Minimal RFC 6455 client (text frames, one call at a time) for the TrueNAS JSON-RPC API.
+
+    Dials ADDRESS when set (else TRUENAS_HOST) but keeps TLS SNI and hostname
+    verification on TRUENAS_HOST.
+    """
+
+    def __init__(self):
+        raw = socket.create_connection((ADDRESS or HOST, PORT), TIMEOUT)
+        self.sock = ssl.create_default_context().wrap_socket(raw, server_hostname=HOST)
+        self.buf = b""
+        self.next_id = 0
+        self._handshake()
+
+    def _fill(self):
+        chunk = self.sock.recv(65536)
+        if not chunk:
+            raise ConnectionError("TrueNAS closed the connection")
+        self.buf += chunk
+
+    def _take(self, n):
+        while len(self.buf) < n:
+            self._fill()
+        data, self.buf = self.buf[:n], self.buf[n:]
+        return data
+
+    def _handshake(self):
+        key = base64.b64encode(os.urandom(16)).decode()
+        request = (
+            f"GET {WS_PATH} HTTP/1.1\r\n"
+            f"Host: {HOST}\r\n"
+            "Upgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\n"
+            "Sec-WebSocket-Version: 13\r\n\r\n"
+        )
+        self.sock.sendall(request.encode())
+        while b"\r\n\r\n" not in self.buf:
+            if len(self.buf) > 65536:
+                raise ConnectionError("oversized WebSocket handshake response")
+            self._fill()
+        head, self.buf = self.buf.split(b"\r\n\r\n", 1)
+        status, *lines = head.decode("latin-1").split("\r\n")
+        if status.split(" ")[1:2] != ["101"]:
+            raise ConnectionError(f"WebSocket upgrade on {WS_PATH} refused ({status.strip()}); the JSON-RPC API needs TrueNAS 25.04 or later")
+        headers = {k.strip().lower(): v.strip() for k, _, v in (line.partition(":") for line in lines)}
+        accept = base64.b64encode(hashlib.sha1((key + WS_GUID).encode()).digest()).decode()
+        if headers.get("sec-websocket-accept") != accept:
+            raise ConnectionError("WebSocket handshake returned a wrong Sec-WebSocket-Accept")
+
+    def _send_frame(self, opcode, payload):
+        n = len(payload)
+        if n < 126:
+            header = struct.pack("!BB", 0x80 | opcode, 0x80 | n)
+        elif n < 65536:
+            header = struct.pack("!BBH", 0x80 | opcode, 0x80 | 126, n)
+        else:
+            header = struct.pack("!BBQ", 0x80 | opcode, 0x80 | 127, n)
+        mask = os.urandom(4)  # clients must mask every frame
+        masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+        self.sock.sendall(header + mask + masked)
+
+    def _recv_message(self):
+        parts = []
+        while True:
+            b0, b1 = self._take(2)
+            opcode, n = b0 & 0x0F, b1 & 0x7F
+            if n == 126:
+                (n,) = struct.unpack("!H", self._take(2))
+            elif n == 127:
+                (n,) = struct.unpack("!Q", self._take(8))
+            mask = self._take(4) if b1 & 0x80 else None
+            payload = self._take(n)
+            if mask:
+                payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+            if opcode == 0x9:  # ping
+                self._send_frame(0xA, payload)
+            elif opcode == 0x8:  # close
+                raise ConnectionError("TrueNAS closed the WebSocket")
+            elif opcode in (0x0, 0x1, 0x2):  # continuation, text, binary
+                parts.append(payload)
+                if b0 & 0x80:
+                    return b"".join(parts).decode()
+
+    def call(self, method, *params):
+        self.next_id += 1
+        call_id = self.next_id
+        request = {"jsonrpc": "2.0", "id": call_id, "method": method, "params": list(params)}
+        self._send_frame(0x1, json.dumps(request).encode())
+        while True:
+            message = json.loads(self._recv_message())
+            if message.get("id") != call_id:
+                continue  # notifications carry no id
+            if "error" in message:
+                raise RpcError(describe_error(message["error"]))
+            return message.get("result")
+
+    def close(self):
+        try:
+            self._send_frame(0x8, struct.pack("!H", 1000))
+            self.sock.close()
+        except OSError:
+            pass
+
+
+RPC = None
+
+
+def api(method, *params, tolerate_disconnect=False, fatal=True):
+    log(f"API {method}")
     try:
-        with OPENER.open(req, timeout=30) as r:
-            raw = r.read()
-    except urllib.error.HTTPError as e:
-        message = f"{method} {path} returned HTTP {e.code}: {scrub(e.read().decode(errors='replace'))}"
-        if not fatal:
-            raise ApiError(message)
-        fail(message)
-    except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+        return RPC.call(method, *params)
+    except RpcError as e:
+        message = f"{method} failed: {scrub(e)}"
+    except (OSError, ValueError) as e:  # socket, TLS, timeout, closed connection, bad JSON
         if tolerate_disconnect:
             log(f"Connection dropped ({scrub(e)}); expected while the web UI restarts")
             return None
-        message = f"{method} {path} failed: {scrub(e)}"
-        if not fatal:
-            raise ApiError(message)
-        fail(message)
-    return json.loads(raw) if raw else None
+        message = f"{method} failed: {scrub(e)}"
+    if not fatal:
+        raise ApiError(message)
+    fail(message)
 
 
 def cert_id_of(value):
@@ -164,7 +261,7 @@ def cert_id_of(value):
 def wait_for_job(job_id, fatal=True):
     log(f"Waiting for job {job_id} to finish")
     for _ in range(60):
-        jobs = api("GET", "/core/get_jobs/", params={"id": job_id}, fatal=fatal)
+        jobs = api("core.get_jobs", [["id", "=", job_id]], fatal=fatal)
         if jobs:
             state = jobs[0].get("state")
             if state == "SUCCESS":
@@ -183,7 +280,7 @@ def wait_for_job(job_id, fatal=True):
 
 
 def list_certs():
-    return api("GET", "/certificate/", params={"limit": 0}) or []
+    return api("certificate.query") or []
 
 
 def delete_expired(keep_id):
@@ -206,7 +303,7 @@ def delete_expired(keep_id):
         expired += 1
         log(f"Deleting expired certificate '{name}' (id {cid}, expired {not_after:%Y-%m-%d})")
         try:
-            result = api("DELETE", f"/certificate/id/{cid}/", fatal=False)
+            result = api("certificate.delete", cid, fatal=False)
             if isinstance(result, int):
                 wait_for_job(result, fatal=False)
             removed += 1
@@ -228,9 +325,16 @@ if ADDRESS:
     log(f"Connecting to {HOST} via pinned address from secret (DNS lookup skipped)")
 else:
     log(f"Connecting to {HOST} via DNS (no pinned address configured)")
+try:
+    RPC = WebSocketRpc()
+except (OSError, ValueError) as e:
+    fail(f"Could not open the TrueNAS API WebSocket: {scrub(e)}")
+if api("auth.login_with_api_key", API_KEY) is not True:
+    fail("TrueNAS rejected the API key (revoked, expired, or its user lacks access)")
+log("Authenticated with the API key")
 
 log("Step 2/6: Checking the certificate currently active on TrueNAS")
-general = api("GET", "/system/general/")
+general = api("system.general.config")
 active_id = cert_id_of(general.get("ui_certificate"))
 certs = list_certs()
 log(f"TrueNAS has {len(certs)} certificate(s) stored")
@@ -242,6 +346,7 @@ if active and (active.get("certificate") or "").strip() == CERT:
     log("Step 5/6: Removing expired certificates")
     delete_expired(keep_id=active_id)
     log("Step 6/6 skipped (no web UI restart needed)")
+    RPC.close()
     log("COMPLETED: no changes to the active certificate")
     sys.exit(0)
 if active:
@@ -263,9 +368,8 @@ if existing:
 else:
     log(f"Importing certificate as '{name}'")
     result = api(
-        "POST",
-        "/certificate/",
-        body={
+        "certificate.create",
+        {
             "create_type": "CERTIFICATE_CREATE_IMPORTED",
             "name": name,
             "certificate": CERT,
@@ -286,7 +390,7 @@ else:
     log(f"Imported certificate '{name}' (id {new_id})")
 
 log(f"Step 4/6: Setting certificate id {new_id} as the web UI certificate")
-api("PUT", "/system/general/", body={"ui_certificate": new_id})
+api("system.general.update", {"ui_certificate": new_id})
 log("Web UI certificate updated")
 
 # Cleanup runs before the restart: the API is not reliably reachable right after it.
@@ -294,6 +398,7 @@ log("Step 5/6: Removing expired certificates")
 delete_expired(keep_id=new_id)
 
 log("Step 6/6: Restarting the TrueNAS web UI to apply the certificate")
-api("GET", "/system/general/ui_restart/", tolerate_disconnect=True)
+api("system.general.ui_restart", tolerate_disconnect=True)
+RPC.close()
 log("Web UI restart requested")
 log(f"COMPLETED: TrueNAS now serves certificate id {new_id}")
