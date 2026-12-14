@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://relativ-it.github.io/Butane-Schemas/Butane-Schema.json
 # Butane config for edge-01, the home edge proxy (Flatcar Container Linux on ESXi, DMZ zone).
-# See docs/external-exposure-hardening.md section 1.1 and Appendix A.
+# See (private: external-exposure-hardening.md §1.1, Appendix A).
 #
 # Applied once, at first boot. OS changes mean editing this file and rebuilding the VM
 # (the data disk survives). Container changes go through compose.yaml instead.

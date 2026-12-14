@@ -4,7 +4,7 @@
 # or IP. The UniFi gateway's PTR answers only carry DHCP host names, not aliases.
 # Blocky re-reads the file itself (hostsFile in resources/config.yaml), so
 # updates don't restart it.
-# docs/dns-blocky-migration.md (D3.5)
+# (private: dns-blocky-migration.md D3.5)
 #
 # Seed: Flux creates the ConfigMap once and never overwrites it, so the
 # CronJob's updates stick.

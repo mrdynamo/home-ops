@@ -18,7 +18,7 @@ description: Why Prometheus (Prom++) holds only about a week instead of 30 days,
 > 1. Commit and roll out, then run the §7 checks after about 1 hour and again after 48 hours.
 > 2. Decide on Tier 2 (§4.2), using the measured growth from step 1.
 > 3. Set `retentionSize` from the measured growth (§2.3).
-> 4. Long term: Thanos with a TrueNAS S3 bucket once nas-01 is on SCALE/CE (§8; see also `docs/truenas-core-to-scale-migration.md`).
+> 4. Long term: Thanos with a TrueNAS S3 bucket once nas-01 is on SCALE/CE (§8; see also private: `truenas-core-to-scale-migration.md`).
 >
 > Log progress in §10.
 
@@ -269,7 +269,7 @@ From the [sidecar docs](https://thanos.io/tip/components/sidecar.md/):
 ### 8.4 Object storage on nas-01
 
 - **R2 is ruled out for now** by choice. R2 credentials already exist for CNPG backups (`database/cloudnative-pg/cluster/objectstore.yaml`).
-- **TrueNAS CORE 13's built-in S3 (MinIO) service** is deprecated and does not carry over to SCALE/CE (`docs/truenas-core-to-scale-migration.md` §4).
+- **TrueNAS CORE 13's built-in S3 (MinIO) service** is deprecated and does not carry over to SCALE/CE (private: `truenas-core-to-scale-migration.md` §4).
 - **TrueNAS apps catalog (checked 2026-12-10):**
   - **MinIO (Stable)** was removed 2026-07-09 and MinIO (Enterprise) 2026-10-05. The MinIO GitHub repo was archived 2026-04-25.
   - **Garage** is in the **Community** train. It is a lightweight S3 server built for self-hosting; set it up single-node with `replication_factor = 1` on a ZFS dataset.

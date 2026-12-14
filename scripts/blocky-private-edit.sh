@@ -6,7 +6,7 @@
 #   BLOCKY_EDITOR=nano scripts/blocky-private-edit.sh    # any other editor
 #
 # The file never touches the repo: it lives in a private temp dir that is removed on exit.
-# docs/dns-blocky-migration.md (D3.2)
+# (private: dns-blocky-migration.md D3.2)
 set -euo pipefail
 
 VAULT="${VAULT:-kubernetes-connect}"

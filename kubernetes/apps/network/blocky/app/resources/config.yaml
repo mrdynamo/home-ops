@@ -8,7 +8,7 @@
 #                      clientLookup.upstream (UniFi gateway),
 #                      blocking.allowlists.private (sensitive allow entries only)
 # UniFi client aliases are not config: they come from a hosts file (hostsFile below).
-# docs/dns-blocky-migration.md (D3)
+# (private: dns-blocky-migration.md D3)
 ports:
   dns: 5353
   http: 4000
@@ -42,7 +42,7 @@ blocking:
   denylists:
     ads:
       # HaGeZi, "Wildcard Asterisk" format (HaGeZi's format for Blocky): *.name blocks
-      # the name and every subdomain. docs/dns-blocky-migration.md (D3.3) has the choices.
+      # the name and every subdomain. (private: dns-blocky-migration.md D3.3) has the choices.
       # From HaGeZi's jsDelivr mirror (the links in HaGeZi's README), not GitHub raw, which
       # limits anonymous downloads. A list that fails to download (a 429, say) is left out
       # of the group until the next successful refresh. All sources publish once a day.

@@ -1,9 +1,8 @@
 # vps-01: the VPS edge (NPMplus)
 
-The Oracle Cloud VPS that serves Plex, Emby and Dispatcharr (path B in
-[docs/external-exposure-hardening.md](../../docs/external-exposure-hardening.md)): clients connect to
-the VPS's public IP, NPMplus terminates TLS, and proxies over the site-to-site VPN to the cluster's
-`external-vps` gateway. It is not behind Cloudflare.
+The Oracle Cloud VPS that serves Plex, Emby and Dispatcharr (path B;
+private: `external-exposure-hardening.md`): clients connect to the VPS's public IP, NPMplus
+terminates TLS, and proxies over the site-to-site VPN to the cluster's `external-vps` gateway. It is not behind Cloudflare.
 
 | File | Purpose |
 | --- | --- |
