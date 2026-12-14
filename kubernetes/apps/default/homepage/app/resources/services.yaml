@@ -203,6 +203,10 @@
         href: https://proxy.local.${SECRET_DOMAIN}/
         description: Reverse proxy instance
         icon: nginx-proxy-manager.svg
+    - Nginx Proxy Manager - Edge:
+        href: https://proxy-edge.local.${SECRET_DOMAIN}/
+        description: Reverse proxy instance (Edge)
+        icon: nginx-proxy-manager.svg
     - Nginx Proxy Manager - VPS:
         href: https://proxy-vps.local.${SECRET_DOMAIN}/
         description: Reverse proxy instance (VPS)
@@ -297,12 +301,6 @@
         icon: victoriametrics.svg
         namespace: observability
         app: victoria-logs-single
-    - KGuardian:
-        href: https://kguardian.${INTERNAL_SECRET_DOMAIN}/
-        description: Kubernetes security advisor
-        icon: https://raw.githubusercontent.com/kguardian-dev/kguardian/refs/heads/main/assets/favicon.svg
-        namespace: kguardian
-        app: kguardian
 
 
 - Media:
