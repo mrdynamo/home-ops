@@ -34,15 +34,18 @@ blocking:
     ads:
       # HaGeZi, "Wildcard Asterisk" format (HaGeZi's format for Blocky): *.name blocks
       # the name and every subdomain. docs/dns-blocky-migration.md (D3.3) has the choices.
-      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.txt
-      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.medium.txt
-      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw.txt
+      # From HaGeZi's jsDelivr mirror (the links in HaGeZi's README), not GitHub raw, which
+      # limits anonymous downloads. A list that fails to download (a 429, say) is left out
+      # of the group until the next successful refresh. All sources publish once a day.
+      - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro.txt
+      - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/tif.medium.txt
+      - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/nsfw.txt
       # Device telemetry (native trackers): Fire TV, Samsung and LG TVs, Roku, Windows/Office
-      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.amazon.txt
-      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.samsung.txt
-      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.lgwebos.txt
-      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.roku.txt
-      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.winoffice.txt
+      - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/native.amazon.txt
+      - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/native.samsung.txt
+      - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/native.lgwebos.txt
+      - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/native.roku.txt
+      - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/native.winoffice.txt
       # Own entries: only names the lists above don't already block.
       # Plain names match exactly; *.example.com also matches subdomains.
       # The same goes for allow entries: an exact name does not unblock subdomains of a *. deny.
