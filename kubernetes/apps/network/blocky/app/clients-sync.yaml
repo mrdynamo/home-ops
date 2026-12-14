@@ -50,7 +50,7 @@ spec:
   schedule: "*/15 * * * *"
   timeZone: America/Chicago
   concurrencyPolicy: Forbid
-  successfulJobsHistoryLimit: 1
+  successfulJobsHistoryLimit: 4  # ~1h of runs (ttlSecondsAfterFinished caps it), so change logs are still around
   failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
