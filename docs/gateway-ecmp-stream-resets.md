@@ -5,13 +5,15 @@ description: Why long-lived HTTPS streams through the Cilium Gateways are reset 
 
 # Gateway Stream Resets (UCG Ultra Fast Path vs BGP ECMP)
 
-> **Status (2026-11-16): Fixed by turning off Hardware Acceleration on the UCG Ultra** (UniFi Network UI setting; ECMP unchanged). Root cause identified with packet captures on the client, the router, and the nodes.
+> **Status (2026-11-16, evening): Hardware Acceleration is back on, and the resets are worked around, not fixed.** Turning acceleration off stopped the resets, but a ~200 Mbps sabnzbd download then drove the UCG CPU to 80–91% and WAN latency to 250–450 ms, which starved every provider stream (§6.1a). Acceleration was turned back on the same evening. Internal streaming clients point at the Dispatcharr LoadBalancer IP (§6.3); external clients use the external FQDN. No decision yet on the pod-based Gateway (§6.2), the router-independent fix.
 >
-> **Verified 2026-11-16 13:41–13:59** with acceleration off and ynoTV back on the Gateway FQDN: ynoTV and two parallel `curl` streams through `.201` all stayed up across four reset marks (13:42, 13:47, 13:52, 13:57). The `curl` streams ran their full 17.6 min (~880 MB each, ended only by `--max-time`); mpv logged no curl failures, rebuffers, or reconnects. Before the change, every one of those marks reset all of them.
+> Root cause of the resets identified with packet captures on the client, the router, and the nodes.
 >
-> **Interim workaround (no longer needed):** ynoTV pointed at the Dispatcharr LoadBalancer IP (`http://192.168.30.112:9191`), verified 13:03–13:30 across five marks.
+> **Acceleration-off test, 2026-11-16 13:41–13:59**, with ynoTV back on the Gateway FQDN: ynoTV and two parallel `curl` streams through `.201` all stayed up across four reset marks (13:42, 13:47, 13:52, 13:57). The `curl` streams ran their full 17.6 min (~880 MB each, ended only by `--max-time`); mpv logged no curl failures, rebuffers, or reconnects. Before the change, every one of those marks reset all of them.
 >
-> **Watch:** router CPU and inter-VLAN throughput now that every routed packet takes the kernel path (§6.1 trade-offs). If acceleration gets re-enabled (firmware update, reset, setting change), the resets will return; the pod-based Gateway (§6.2) is the router-independent fix.
+> **Workaround (current):** internal clients use the Dispatcharr LoadBalancer IP (`http://192.168.30.112:9191`), verified with ynoTV 13:03–13:30 across five marks.
+>
+> **Watch:** with acceleration on, any long-lived stream through a Gateway IP or FQDN from the LAN is reset about every 5 minutes. A new streaming client must be pointed at the LB IP.
 
 ---
 
@@ -151,6 +153,29 @@ Paths follow Qualcomm's `qca-nss-ecm` and may differ on UniFi firmware. With ECM
 | Smart Queues route | Also caps WAN at the configured rate (~90–95% of line) and adds CPU, in exchange for less bufferbloat |
 | SSH changes | Unsupported; lost on reboot/firmware/provision — testing only |
 
+### 6.1a Observed side effect: router CPU saturation with acceleration off
+
+On 2026-11-16, about three hours after acceleration was turned off, buffering came back for a different reason. There were no curl receive failures and no 5-minute resets; instead provider data stopped arriving.
+
+| Time | sabnzbd download | UCG CPU | WAN latency | Streams |
+|---|---|---|---|---|
+| 16:40–16:54 | 0 | 12–22% | ~19 ms | normal |
+| 16:55 | ~200 Mbps starts | 23% | 31 ms | |
+| 16:57–16:58 | 70–200 Mbps | 91% | 99 ms | |
+| 16:59–17:04 | 67–198 Mbps | 80–82% | 420–453 ms | Dispatcharr `Buffering timeout` at 17:00:13 on two channels from **two different providers** at once; every backup stream then gave `no data for 8.0s`; ynoTV ran dry at 17:04:43 and its retries got no data for ~50 s |
+| 17:09–17:10 | 188–233 Mbps | 85% | 255 ms | still degraded |
+
+Same download, acceleration **on** (Nov 13 → Nov 16 13:35, 63 five-minute windows with sabnzbd ≥ 100 Mbps): sabnzbd median 220 Mbps / max 352 Mbps, UCG CPU median **24%** / max 55%, WAN latency median **20 ms** / max 52 ms.
+
+So the UCG Ultra cannot forward a sustained ~200 Mbps WAN download in software without saturating its CPU, and the resulting queueing delay starves the IPTV provider connections (the provider→Dispatcharr leg is WAN, so every client is affected, including TiviMate). Data: unpoller (`unpoller_device_cpu_utilization_ratio`, `unpoller_device_wan_monitor_latency_average_seconds`) and cAdvisor (`container_network_receive_bytes_total` for the sabnzbd pod) in Prometheus.
+
+Options:
+
+- **Acceleration back on + pod-based Gateway (§6.2).** Restores router performance; fixes the resets in the cluster. Until §6.2 is in place, point long-lived stream clients at the LB IP (§6.3).
+- **Acceleration off + cap sabnzbd** (sabnzbd → Config → General → maximum line speed / percentage, or fewer server connections) low enough that the UCG stays well below saturation. Slower downloads; other bulk WAN transfers can still hit the same limit.
+
+**Outcome:** acceleration was turned back on the same evening (2026-11-16), with internal stream clients on the LB IP (§6.3). The pod-based Gateway (§6.2) is not decided.
+
 **Also:** report to Ubiquiti — "ECMP BGP route with `fib_multipath_hash_policy=0`; fast-path-forwarded flow is sent to a different nexthop than the kernel route decision about every 5 minutes, with no route/neighbour change; TCP-terminating backends reset."
 
 ### 6.2 Cluster: pod-based Envoy behind a maglev/DSR LoadBalancer
@@ -172,7 +197,7 @@ The current Gateways use plain HTTP/HTTPS listeners with certificate secrets onl
 
 ### 6.3 Client workaround (in place)
 
-Point streaming clients at the LB IP directly (`http://192.168.30.112:9191`), as TiviMate does. In ynoTV, changing the source URL is not enough: the stored channel URLs must be refreshed by re-syncing the source.
+Internal streaming clients point at the LB IP directly (`http://192.168.30.112:9191`). External clients keep using the external FQDN. In ynoTV, changing the source URL is not enough: the stored channel URLs must be refreshed by re-syncing the source.
 
 ### 6.4 Rejected
 
@@ -214,9 +239,9 @@ In the pcap, RSTs from `192.168.30.201` whose source MAC is not the node holding
 ## 9. Open items
 
 - [x] Confirm the fast path is the cause — confirmed by turning Hardware Acceleration off in the UniFi UI (2026-11-16); resets stopped.
-- [x] Decide: router acceleration off (done 2026-11-16).
-- [ ] Watch UCG CPU / inter-VLAN throughput with acceleration off; re-check after UniFi firmware updates that the setting stays off.
-- [ ] Optional: pod-based Gateway (§6.2) as a router-independent fix.
+- [x] Try router acceleration off (2026-11-16) — fixed the resets, but saturated the UCG CPU under a ~200 Mbps download (§6.1a). Turned back on the same evening.
+- [x] Internal stream clients on the Dispatcharr LB IP (§6.3).
+- [ ] Decide whether to build the pod-based Gateway (§6.2). Until then, the LB-IP workaround stays.
 - [ ] Optional: report to Ubiquiti (§6.1) and file the two ynoTV bugs (§7).
 - [ ] Optional: verify AerioTV is also reset (stream across a mark and watch Dispatcharr for a reconnect from that client).
 
