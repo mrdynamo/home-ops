@@ -106,5 +106,5 @@ spec:
         existingClaim: "{{ .Release.Name }}"
       books:
         type: nfs
-        server: 192.168.20.21
+        server: 192.168.30.51
         path: /mnt/tank/media/books
