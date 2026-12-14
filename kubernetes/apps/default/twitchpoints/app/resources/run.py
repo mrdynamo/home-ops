@@ -68,6 +68,7 @@ twitch_miner = TwitchChannelPointsMiner(
                     Events.GAIN_FOR_CLAIM,
                     Events.GAIN_FOR_WATCH,
                     Events.GAIN_FOR_WATCH_STREAK,
+                    Events.WATCH_STREAK_MILESTONE_PROGRESS,
                     Events.PREDICTION_WIN,
                     Events.PREDICTION_LOSE,
                     Events.PREDICTION_REFUND,
