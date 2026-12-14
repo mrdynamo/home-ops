@@ -1,11 +1,15 @@
 ---
-# Copies UniFi client aliases into Blocky's clientLookup.clients map, so the
-# query log and metrics show "living-room-tv" instead of the DHCP name or IP.
-# The UniFi gateway's PTR answers only carry DHCP host names, not aliases.
+# Copies UniFi client aliases into a hosts file Blocky uses for client names,
+# so the query log and metrics show "living-room-tv" instead of the DHCP name
+# or IP. The UniFi gateway's PTR answers only carry DHCP host names, not aliases.
+# Blocky re-reads the file itself (hostsFile in resources/config.yaml), so
+# updates don't restart it.
 # docs/dns-blocky-migration.md (D3.5)
 #
 # Seed: Flux creates the ConfigMap once and never overwrites it, so the
-# CronJob's updates stick. Content is JSON (valid YAML) for a stable diff.
+# CronJob's updates stick.
+#   clients.hosts  what Blocky reads
+#   clients.json   sticky alias -> IPs state, only read by the CronJob
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -13,7 +17,8 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
 data:
-  zz-clients.yaml: '{"clientLookup":{"clients":{}}}'
+  clients.hosts: ""
+  clients.json: "{}"
 ---
 apiVersion: v1
 kind: ServiceAccount

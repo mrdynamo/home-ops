@@ -28,9 +28,11 @@ spec:
           maxSurge: 1
         podDisruptionBudget:
           minAvailable: 1
-        # Restarts on config changes (1Password values, UniFi aliases via blocky-clients).
+        # Restarts on config changes (config.yaml, 1Password values). Named, not
+        # auto: blocky-clients is a hosts file Blocky re-reads by itself.
         annotations:
-          reloader.stakater.com/auto: "true"
+          configmap.reloader.stakater.com/reload: blocky-config
+          secret.reloader.stakater.com/reload: blocky-secret
         pod:
           priorityClassName: infrastructure
           topologySpreadConstraints:
@@ -139,10 +141,11 @@ spec:
           - path: /app/config/private.yaml
             subPath: private.yaml
             readOnly: true
+      # A whole-volume mount (no subPath), so the kubelet updates the hosts
+      # file in place and Blocky picks it up without a restart.
       clients:
         type: configMap
         name: blocky-clients
         globalMounts:
-          - path: /app/config/zz-clients.yaml
-            subPath: zz-clients.yaml
+          - path: /app/clients
             readOnly: true

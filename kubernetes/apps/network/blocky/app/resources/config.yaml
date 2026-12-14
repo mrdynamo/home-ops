@@ -7,7 +7,7 @@
 #                      conditional.mapping for ad., local. and the reverse zones (DCs, UniFi gateway),
 #                      clientLookup.upstream (UniFi gateway),
 #                      blocking.allowlists.private (sensitive allow entries only)
-#   zz-clients.yaml  UniFi client aliases (ConfigMap blocky-clients, CronJob blocky-clients-sync)
+# UniFi client aliases are not config: they come from a hosts file (hostsFile below).
 # docs/dns-blocky-migration.md (D3)
 ports:
   dns: 5353
@@ -98,6 +98,18 @@ caching:
 prometheus:
   enable: true
   path: /metrics
+
+# UniFi client aliases (ConfigMap blocky-clients, written by CronJob
+# blocky-clients-sync), mounted as a folder so the file updates in place.
+# Blocky re-reads it on refreshPeriod and checks it before clientLookup.upstream
+# when naming clients, so alias changes need no restart. Names are cached per
+# client IP for 1h. The entries also answer A/PTR queries for those names and IPs.
+hostsFile:
+  sources:
+    - /app/clients/clients.hosts
+  hostsTTL: 5m
+  loading:
+    refreshPeriod: 5m
 
 # No type: queries go to the console (pod logs), with client names.
 queryLog:
