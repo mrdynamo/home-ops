@@ -1,0 +1,10 @@
+# Installed on vps-01 as /etc/systemd/system/vps-deploy.timer (see README.md).
+[Unit]
+Description=Apply hosts/vps-01 from Git every 10 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,45 @@
+# vps-01 containers (the VPS edge: Oracle Cloud, Ubuntu). vps-deploy.timer applies this file
+# from main every 10 minutes (see README.md). Renovate updates the pinned images.
+# Upstream reference: https://github.com/ZoeyVid/NPMplus/blob/develop/compose.yaml
+name: vps
+
+services:
+  npmplus:
+    container_name: npmplus
+    image: docker.io/zoeyvid/npmplus:2026-12-09-r2@sha256:9a148e06f8e3a4d86dc5e41a692a430eca65f93d50db34bc841c1c2b4666e391
+    restart: unless-stopped
+    # Bridge networking with published ports, not host networking: the Oracle Ubuntu image's
+    # host firewall rejects everything but SSH in INPUT, and published ports bypass it (DNAT),
+    # as the previous NPM did. Client source IPs are preserved.
+    #   443: the proxy (not behind Cloudflare; Plex, Emby, Dispatcharr).
+    #   85 -> 81: the admin UI (https). 85 is the port the previous NPM used, so the existing OCI
+    #   security list rules (home network only, hardening 0.7.3.a) and the home proxy entry still apply.
+    # No port 80: certificates use the Cloudflare DNS challenge.
+    ports:
+      - "443:443/tcp"
+      - "85:81/tcp"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - SETGID
+    security_opt:
+      - no-new-privileges=true
+    environment:
+      TZ: America/Chicago
+      DISABLE_HTTP: "true"
+      # Let's Encrypt's 90-day profile. NPMplus defaults to 6-day "shortlived" certificates,
+      # which leave days, not weeks, to notice a failing renewal.
+      ACME_PROFILE: classic
+      # Access logs to /data/nginx/logs (CrowdSec reads them in Phase 2).
+      LOGROTATE: "true"
+      LOGROTATIONS: "14"
+    volumes:
+      - /srv/vps/npmplus:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  # Phase 2 (2.2.2): CrowdSec agent + AppSec, credentials from /etc/vps/vps.env.
