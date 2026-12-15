@@ -12,6 +12,10 @@ spec:
         # keeps serving its last decision list, so new bans silently stop reaching it.
         # The absent() terms cover a LAPI restart (counters start over) and a bouncer that
         # never pulls again after one.
+        # Each bouncer is summed on its own and named with label_replace, because the LAPI
+        # appends the pod IP to the name when a bouncer reconnects from a new address
+        # (blocklist_mirror@10.42.4.26). The regex matches that suffix, and the counter of
+        # the old name stays frozen in Prometheus, so an exact match would alert forever.
         - alert: CrowdSecBouncerNotPulling
           annotations:
             summary: >-
@@ -23,11 +27,14 @@ spec:
               crowdsec-blocklist-mirror pod for blocklist_mirror) and
               `cscli bouncers list` on the LAPI.
           expr: >-
-            sum by (bouncer) (increase(cs_lapi_bouncer_requests_total[10m])) == 0
+            label_replace(sum(increase(cs_lapi_bouncer_requests_total{bouncer="proxy_edge"}[10m])), "bouncer", "proxy_edge", "", "") == 0
+            or label_replace(sum(increase(cs_lapi_bouncer_requests_total{bouncer="proxy_vps"}[10m])), "bouncer", "proxy_vps", "", "") == 0
+            or label_replace(sum(increase(cs_lapi_bouncer_requests_total{bouncer="firewall_vps"}[10m])), "bouncer", "firewall_vps", "", "") == 0
+            or label_replace(sum(increase(cs_lapi_bouncer_requests_total{bouncer=~"blocklist_mirror(@.*)?"}[10m])), "bouncer", "blocklist_mirror", "", "") == 0
             or absent(cs_lapi_bouncer_requests_total{bouncer="proxy_edge"})
             or absent(cs_lapi_bouncer_requests_total{bouncer="proxy_vps"})
             or absent(cs_lapi_bouncer_requests_total{bouncer="firewall_vps"})
-            or absent(cs_lapi_bouncer_requests_total{bouncer="blocklist_mirror"})
+            or absent(cs_lapi_bouncer_requests_total{bouncer=~"blocklist_mirror(@.*)?"})
           for: 5m
           labels:
             severity: warning
