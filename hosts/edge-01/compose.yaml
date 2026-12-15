@@ -36,4 +36,47 @@ services:
     volumes:
       - /var/mnt/data/npmplus:/data
 
-  # Phase 2 (2.2.2): CrowdSec agent + AppSec, credentials from /etc/edge/edge.env.
+  # CrowdSec agent + AppSec (private: external-exposure-hardening.md §2.2). It reads the
+  # NPMplus access log and sends alerts to the cluster's CrowdSec API; it runs no local API.
+  # NPMplus (host network) reaches AppSec on 127.0.0.1:7422.
+  crowdsec:
+    container_name: crowdsec
+    image: ghcr.io/crowdsecurity/crowdsec:v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7422:7422/tcp"
+    security_opt:
+      - no-new-privileges=true
+    environment:
+      TZ: America/Chicago
+      DISABLE_LOCAL_API: "true"
+      LOCAL_API_URL: http://192.168.30.195:8080
+      AGENT_USERNAME: edge-01
+      # From /etc/edge/edge.env (deploy --env-file); the deploy fails if it's missing.
+      AGENT_PASSWORD: ${CROWDSEC_AGENT_PASSWORD:?missing from /etc/edge/edge.env}
+      # Includes the AppSec virtual-patching and generic rules.
+      COLLECTIONS: ZoeyVid/npmplus
+    configs:
+      - source: crowdsec-acquis
+        target: /etc/crowdsec/acquis.d/npmplus.yaml
+    volumes:
+      - /var/mnt/data/crowdsec/config:/etc/crowdsec
+      - /var/mnt/data/crowdsec/data:/var/lib/crowdsec/data
+      # The directory, not the file, so log rotation doesn't leave a stale mount.
+      - /var/mnt/data/npmplus/nginx/logs:/var/log/npmplus:ro
+
+configs:
+  crowdsec-acquis:
+    content: |
+      filenames:
+        - /var/log/npmplus/access.log
+      labels:
+        type: npmplus
+      ---
+      listen_addr: 0.0.0.0:7422
+      appsec_configs:
+        - crowdsecurity/appsec-default
+      name: appsec
+      source: appsec
+      labels:
+        type: appsec

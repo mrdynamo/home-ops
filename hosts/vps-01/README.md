@@ -6,7 +6,7 @@ terminates TLS, and proxies over the site-to-site VPN to the cluster's `external
 
 | File | Purpose |
 | --- | --- |
-| [compose.yaml](compose.yaml) | NPMplus, pinned by digest (Renovate updates it). Phase 2 adds CrowdSec here. |
+| [compose.yaml](compose.yaml) | NPMplus and the CrowdSec agent (log parsing + AppSec for NPMplus), pinned by digest (Renovate updates them). |
 | [vps-deploy.service](vps-deploy.service) | Pulls `hosts/vps-01` from `main` and runs `docker compose up -d`. |
 | [vps-deploy.timer](vps-deploy.timer) | Runs the service 2 minutes after boot, then every 10 minutes. |
 
@@ -16,7 +16,8 @@ On the VPS:
 | --- | --- |
 | `/srv/vps/repo` | Sparse clone of this repository (only `hosts/vps-01`) |
 | `/srv/vps/npmplus` | NPMplus data (configuration, certificates, logs) |
-| `/etc/vps/vps.env` | Deploy gate, and later the CrowdSec secrets (root, `0600`). Never in Git. |
+| `/srv/vps/crowdsec` | CrowdSec agent configuration and hub data |
+| `/etc/vps/vps.env` | Deploy gate and `CROWDSEC_AGENT_PASSWORD` (root, `0600`). Never in Git. The deploy fails if the password is missing. |
 
 Changes go through Git: edit `compose.yaml`, merge, and the VPS applies it within 10 minutes. Roll
 back by reverting the commit.
