@@ -1,0 +1,19 @@
+---
+# The edge agents and bouncers reach the LAPI here. The chart's own Service stays ClusterIP
+# because it also exposes the metrics port.
+apiVersion: v1
+kind: Service
+metadata:
+  name: crowdsec-lapi-lb
+  annotations:
+    lbipam.cilium.io/ips: 192.168.30.195
+spec:
+  type: LoadBalancer
+  selector:
+    k8s-app: crowdsec
+    type: lapi
+  ports:
+    - name: lapi
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
