@@ -1,0 +1,150 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: crowdsec
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/crowdsecurity/helm-charts/crowdsec
+      ref:
+        tag: 0.24.3
+        digest: sha256:cae3cb95b97e0e4de1e19060adf7ebe7ece799b9a0a9620294e2118a9822178b
+  dependsOn: []
+  interval: 15m
+  values:
+    container_runtime: containerd
+    image:
+      repository: ghcr.io/crowdsecurity/crowdsec
+      tag: v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42
+      kubectl:
+        # Used by the CAPI registration hook; it needs a shell, which registry.k8s.io/kubectl lacks.
+        repository: docker.io/alpine/kubectl
+        tag: 1.37.4@sha256:136244cac5bf940974aaf48ff41e9a97337d1c48414609a0bdabad914f483fba
+    secrets:
+      externalSecret:
+        name: &secret crowdsec-secret
+        csLapiSecretKey: CS_LAPI_SECRET
+        registrationTokenKey: REGISTRATION_TOKEN
+    config:
+      config.yaml.local: |
+        db_config:
+          type: postgresql
+          host: pooler-rw.database.svc
+          port: 5432
+          db_name: ${APP}
+          user: ${APP}
+          # Client-certificate auth, no password. CrowdSec always writes "password=<value>" into
+          # the connection string, and an empty value would swallow the next keyword (sslmode).
+          password: "''"
+          sslmode: verify-full
+          ssl_ca_cert: /var/run/secrets/root-ca/ca.crt
+          ssl_client_cert: /var/run/secrets/postgres/tls.crt
+          ssl_client_key: /var/run/secrets/postgres/tls.key
+          flush:
+            max_items: 5000
+            max_age: 7d
+            agents_autodelete:
+              # Agent pods re-register under their pod name; machines with alerts are never deleted.
+              login_password: 168h
+        api:
+          server:
+            auto_registration:
+              enabled: true
+              token: "$${REGISTRATION_TOKEN}"
+              # In-cluster agents only. The edge agents are added by hand (cscli machines add).
+              allowed_ranges:
+                - 10.42.0.0/16
+    lapi:
+      envFrom:
+        - secretRef:
+            name: *secret
+      podAnnotations:
+        secret.reloader.stakater.com/reload: *secret
+        k8s.ksgate.org/postgres-ready: |
+          {
+            "apiVersion": "postgresql.cnpg.io/v1",
+            "kind": "Cluster",
+            "name": "postgres",
+            "namespace": "database",
+            "expression": "resource.status.readyInstances >= 1"
+          }
+        k8s.ksgate.org/postgres-service: |
+          {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "name": "postgres-rw",
+            "namespace": "database"
+          }
+        k8s.ksgate.org/database-applied: |
+          {
+            "apiVersion": "postgresql.cnpg.io/v1",
+            "kind": "Database",
+            "name": "postgres-${APP}",
+            "namespace": "database",
+            "expression": "resource.status.applied"
+          }
+      persistentVolume:
+        data:
+          enabled: false
+        config:
+          enabled: false
+      storeCAPICredentialsInSecret: true
+      extraVolumes:
+        - name: &volume-ca root-ca
+          configMap:
+            name: root-ca
+        - name: &volume-postgres postgres-certs
+          csi:
+            driver: csi.cert-manager.io
+            readOnly: true
+            volumeAttributes:
+              csi.cert-manager.io/issuer-name: postgres-client-ca
+              csi.cert-manager.io/issuer-kind: ClusterIssuer
+              csi.cert-manager.io/key-algorithm: ECDSA
+              csi.cert-manager.io/key-size: "384"
+              csi.cert-manager.io/key-encoding: PKCS8
+              csi.cert-manager.io/key-usages: client auth
+              csi.cert-manager.io/common-name: ${APP}
+              csi.cert-manager.io/dns-names: $${POD_NAME}.$${POD_NAMESPACE}.svc.cluster.local
+      extraVolumeMounts:
+        - name: *volume-ca
+          mountPath: /var/run/secrets/root-ca
+          readOnly: true
+        - name: *volume-postgres
+          mountPath: /var/run/secrets/postgres
+          readOnly: true
+      resources:
+        requests:
+          cpu: 50m
+          memory: 500Mi
+        limits:
+          cpu: null
+          memory: 500Mi
+      metrics:
+        enabled: true
+        serviceMonitor:
+          enabled: true
+    agent:
+      acquisition:
+        - namespace: security
+          podName: authentik-server-*
+          program: authentik
+      env:
+        - name: COLLECTIONS
+          value: crowdsecurity/linux firix/authentik
+        - name: PARSERS
+          value: crowdsecurity/cri-logs crowdsecurity/whitelists
+      resources:
+        requests:
+          cpu: 25m
+          memory: 250Mi
+        limits:
+          cpu: null
+          memory: 250Mi
+      metrics:
+        enabled: true
+        podMonitor:
+          enabled: true
