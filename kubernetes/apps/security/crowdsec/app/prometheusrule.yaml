@@ -1,0 +1,46 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: crowdsec
+spec:
+  groups:
+    - name: crowdsec
+      rules:
+        # Stream bouncers pull /v1/decisions/stream every 10 s. A bouncer that stops pulling
+        # keeps serving its last decision list, so new bans silently stop reaching it.
+        # The absent() terms cover a LAPI restart (counters start over) and a bouncer that
+        # never pulls again after one.
+        - alert: CrowdSecBouncerNotPulling
+          annotations:
+            summary: >-
+              CrowdSec bouncer {{ $labels.bouncer }} hasn't pulled decisions for 15 minutes.
+            description: >-
+              The LAPI has seen no requests from bouncer {{ $labels.bouncer }} for 15 minutes,
+              so new bans aren't reaching it. Check the bouncer's host (NPMplus error.log for
+              proxy_*, /var/log/crowdsec-firewall-bouncer.log for firewall_vps) and
+              `cscli bouncers list` on the LAPI.
+          expr: >-
+            sum by (bouncer) (increase(cs_lapi_bouncer_requests_total[10m])) == 0
+            or absent(cs_lapi_bouncer_requests_total{bouncer="proxy_edge"})
+            or absent(cs_lapi_bouncer_requests_total{bouncer="proxy_vps"})
+            or absent(cs_lapi_bouncer_requests_total{bouncer="firewall_vps"})
+          for: 5m
+          labels:
+            severity: warning
+        # Only the edge agents: in-cluster agents register under their pod name, so a pod
+        # restart leaves a stale machine behind until agents_autodelete removes it.
+        - alert: CrowdSecEdgeAgentHeartbeatStale
+          annotations:
+            summary: >-
+              CrowdSec agent {{ $labels.exported_machine }} hasn't sent a heartbeat for 5 minutes.
+            description: >-
+              Agent {{ $labels.exported_machine }} last sent a heartbeat
+              {{ $value | humanizeDuration }} ago, so that edge's logs and AppSec
+              aren't being analysed. Check the crowdsec container on the edge host.
+          expr: >-
+            time() - cs_machines_last_heartbeat_timestamp{exported_machine=~"edge-01|vps-01"} > 300
+          for: 10m
+          labels:
+            severity: warning
