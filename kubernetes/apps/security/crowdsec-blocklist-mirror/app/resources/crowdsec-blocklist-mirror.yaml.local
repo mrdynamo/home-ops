@@ -1,0 +1,14 @@
+# Merged over the image's /etc/crowdsec/bouncers/crowdsec-blocklist-mirror.yaml, which reads
+# lapi_key from API_KEY and lapi_url from CROWDSEC_LAPI_URL and only pulls `ban` decisions.
+# Lists replace the image's lists; maps merge.
+blocklists:
+  # The UCG loads this as a dynamic Network List (IPv4 only: request it with ?ipv4only).
+  # No auth: it only holds attacker IPs, and the LoadBalancer IP is only reachable on the LAN.
+  - format: plain_text
+    endpoint: /security/blocklist
+    authentication:
+      type: none
+listen_uri: 0.0.0.0:41412
+log_media: stdout
+# Access logs show who fetched the list (Cilium DSR keeps the client's source IP).
+enable_access_logs: true

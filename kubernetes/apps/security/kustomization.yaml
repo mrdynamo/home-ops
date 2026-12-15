@@ -10,4 +10,5 @@ resources:
   - ./namespace.yaml
   - ./authentik/ks.yaml
   - ./crowdsec/ks.yaml
+  - ./crowdsec-blocklist-mirror/ks.yaml
   - ./crowdsec-web-ui/ks.yaml

@@ -19,13 +19,15 @@ spec:
             description: >-
               The LAPI has seen no requests from bouncer {{ $labels.bouncer }} for 15 minutes,
               so new bans aren't reaching it. Check the bouncer's host (NPMplus error.log for
-              proxy_*, /var/log/crowdsec-firewall-bouncer.log for firewall_vps) and
+              proxy_*, /var/log/crowdsec-firewall-bouncer.log for firewall_vps, the
+              crowdsec-blocklist-mirror pod for blocklist_mirror) and
               `cscli bouncers list` on the LAPI.
           expr: >-
             sum by (bouncer) (increase(cs_lapi_bouncer_requests_total[10m])) == 0
             or absent(cs_lapi_bouncer_requests_total{bouncer="proxy_edge"})
             or absent(cs_lapi_bouncer_requests_total{bouncer="proxy_vps"})
             or absent(cs_lapi_bouncer_requests_total{bouncer="firewall_vps"})
+            or absent(cs_lapi_bouncer_requests_total{bouncer="blocklist_mirror"})
           for: 5m
           labels:
             severity: warning
