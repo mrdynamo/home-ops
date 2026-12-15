@@ -37,7 +37,7 @@ spec:
               command: ["sh", "/scripts/cleanup.sh"]
               env:
                 - name: DRY_RUN
-                  value: "true" # flip to "false" after reviewing a few runs
+                  value: "false"
                 - name: DELETE_ORPHANS
                   value: "true"
                 - name: MIN_AGE_SECONDS

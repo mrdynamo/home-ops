@@ -12,19 +12,18 @@ description: Why k8s-05 hit DiskPressure on 2026-11-20, where worker disk space 
 > - **Steps 1–3** (21:45–22:04 UTC): restore caches and `-dst-dest` copies deleted; Longhorn keeps 20% free. Step 3b was skipped.
 > - **Step 4:** `cleanupCachePVC: true` in the component, with the 41 live RDs patched in place.
 > - **The 5 orphaned RDs** were deleted.
-> - **The §6a cleanup CronJob and the `just kube volsync-cleanup` recipe** are deployed, still in `DRY_RUN=true`. A run at 23:06 logged `SUMMARY checked=41 … nothing-to-clean=41 failed=0`.
+> - **The §6a cleanup CronJob and the `just kube volsync-cleanup` recipe** are deployed. The CronJob ran in `DRY_RUN=true` until 2026-12-15 and now deletes for real (`DRY_RUN: "false"`). Its last dry run logged `SUMMARY checked=43 clean=2 skipped=0 orphans-reported=0 nothing-to-clean=41 failed=0`.
 > - **Step 6** (22:59–23:01 UTC): over-provisioning 120%, default-disk reserved 30%, and 100 GiB Storage Reserved on every disk.
 >
 > **Result** (§4a): k8s-05 `/var` free went from 99 to 156 GB and k8s-06 from 107 to 149 GB. Longhorn's provisioning limits are 482 / 280 / 280 GB with 16 / 54 / 59% used, the bootstrap worst case is 82% (was 87%), and 49 volumes are healthy.
 >
 > **Outstanding:**
 >
-> 1. Once a few scheduled runs show the expected `SUMMARY`, set `DRY_RUN` to `"false"` in `cronjob.yaml` (§6a, "Operating it").
-> 2. Optional tidy-ups:
+> 1. Optional tidy-ups:
 >    - Remove the commented-out `afterSnapshot` finalizer hack from `kubernetes/components/volsync/replicationsource.yaml` (§3).
 >    - Decide on the three Kopia test snapshots (§6b).
 >    - Check the fill ratio occasionally (54%; act near 60%, §5 step 6).
-> 3. Longer term:
+> 2. Longer term:
 >    - Give Longhorn its own disk (§5 step 5).
 >    - Watch the upstream issues in §8, and consider filing the data-locality deletion gap (§5 step 3b).
 >
@@ -806,7 +805,7 @@ It runs every 15 minutes. For each ReplicationDestination it deletes, in this or
 3. **Every app PVC with `dataSourceRef` → this RD** is `Bound`, older than `MIN_AGE_SECONDS` (900 s in the CronJob and the recipe; the script's own default is 3600 s), and its Longhorn volume shows `cloneStatus.state: completed`. The clone check is essential: Longhorn binds a cloned PVC *before* the copy finishes ([longhorn#14599](https://github.com/longhorn/longhorn/issues/14599)), and deleting the source mid-copy fails the clone (`VolumeCloneFailed`).
 4. **Orphans** (no app PVC, no ReplicationSource for the app, RD older than `MIN_AGE_SECONDS`) are only reported. With `DELETE_ORPHANS=true`, the job also deletes any leftovers and the RD. Guards 1 and 2 still apply to orphans.
 
-It ships with `DRY_RUN=true`, so it only logs what it would do. `ONLY_NAMESPACE=<ns>` limits it to one namespace; it was used for the §6b test and is the recipe's optional second argument.
+The script defaults to `DRY_RUN=true`, so it only logs what it would do; the CronJob sets `DRY_RUN: "false"` (since 2026-12-15). `ONLY_NAMESPACE=<ns>` limits it to one namespace; it was used for the §6b test and is the recipe's optional second argument.
 
 **Fixed 2026-11-20 22:08 UTC:** the first version checked "nothing left to clean" *before* the orphan check. Once step 2 had removed the orphans' PVCs and snapshots, it skipped them silently, and `DELETE_ORPHANS=true` would never remove their RDs. The committed `cleanup.sh` evaluates orphans first. It was re-verified cluster-wide in dry-run mode: the 5 orphans are reported, 0 live RDs need cleaning, and `DELETE_ORPHANS=true` would delete exactly the 5 orphan RDs.
 
@@ -842,7 +841,7 @@ The job is the Flux app [kubernetes/apps/storage/volsync-restore-cleanup/](../ku
 
 | Variable | Value | Why |
 |---|---|---|
-| `DRY_RUN` | `"true"` at first | Only logs `CLEAN` / `SKIP` / `ORPHAN` lines. Flip to `"false"` after reviewing a few runs |
+| `DRY_RUN` | `"false"` | Deletes for real. It was `"true"` (log `CLEAN` / `SKIP` / `ORPHAN` lines only) until 2026-12-15. Set it back to `"true"` to review runs without deleting |
 | `DELETE_ORPHANS` | `"true"` | Removes an app's leftover RD once its RS and app PVC are gone (only while `DRY_RUN` is `"false"`) |
 | `MIN_AGE_SECONDS` | `"900"` | The script default is 3600. The real safety check is the clone-completed check (guard 3); a shorter age drains the bootstrap peak sooner |
 
@@ -881,7 +880,7 @@ just kube volsync-cleanup true             # live, all namespaces
    SUMMARY checked=41 clean=0 skipped=0 orphans-reported=0 nothing-to-clean=41 failed=0 (dry run: nothing was deleted)
    ```
    `checked` should equal the number of RDs (41 now). If a snapshot can't be deleted, the run counts it as `failed`, leaves that RD's `-dst-dest` in place and exits non-zero, so the Job shows as `Failed`. A missing `SUMMARY` line means the script stopped early; check the Job's events and log.
-3. **Turn it on:** set `DRY_RUN` to `"false"` in `cronjob.yaml` and commit.
+3. **Turn it on:** set `DRY_RUN` to `"false"` in `cronjob.yaml` and commit. Done 2026-12-15.
 4. **After any restore** (§6 or a bootstrap), check that the leftovers drain. Expect `SKIP … clone state=…` while the copy runs, then `CLEAN` within one run (≤ 15 min) after the app PVC is 15 minutes old with its clone `completed`. To see what's left at any time, run `just kube volsync-cleanup`.
 5. **Pause it** without removing anything: `kubectl -n storage patch cronjob volsync-restore-cleanup -p '{"spec":{"suspend":true}}'`. Flux reverts this on its next reconcile, so for a longer pause, set `spec.suspend: true` in Git.
 
@@ -1022,4 +1021,5 @@ A Longhorn release that keeps CSI snapshots alive after their source volume is d
 | 2026-11-20 23:01 | `cleanup.sh` now always logs `START` and `SUMMARY` (checked / clean / skipped / orphans-reported / nothing-to-clean / failed) and exits non-zero if a snapshot delete fails. Decision logic unchanged; tested via the recipe, for one namespace, and under `dash` |
 | 2026-11-20 23:06 | New `cleanup.sh` live (commit `d53e5440`); manual dry-run Job logged `SUMMARY checked=41 clean=0 skipped=0 orphans-reported=0 nothing-to-clean=41 failed=0` |
 | 2026-11-20 23:15 | Upstream research on space-aware replica balancing added to §5 step 3b and §8 (longhorn#10512 shipped for new replicas only; #2977, #11135 open). Doc brought up to date: completed steps marked, figures refreshed, status and outstanding items consolidated at the top. The karakeep `node-fetch` change was the owner restarting the Deployment so meilisearch could schedule. The 42 stale `cilium-operator` pods have been cleared |
-| | After a few scheduled runs show the expected `SUMMARY`, set `DRY_RUN: "false"` in `cronjob.yaml` |
+| 2026-12-15 22:30 | Scheduled dry run: `SUMMARY checked=43 clean=2 skipped=0 orphans-reported=0 nothing-to-clean=41 failed=0`. The 2 are restore leftovers that passed every guard: `default/goodreads-cookie-refresher-dst` and `security/crowdsec-web-ui-dst` |
+| 2026-12-15 | `DRY_RUN: "false"` in `cronjob.yaml`: the CronJob now deletes for real |
