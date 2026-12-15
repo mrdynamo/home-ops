@@ -11,8 +11,8 @@ spec:
     spec:
       url: oci://ghcr.io/coredns/charts/coredns
       ref:
-        tag: 1.50.8
-        digest: sha256:4ca4f8d7104a3bc1441d23c63da44de4e40e66c8db4c2b591b53bfe20dafdc19
+        tag: 1.50.9
+        digest: sha256:ccad35b4eefd46eabf3dfde890272e654a4c5d2621322f168261231d98ff69cf
       verify:
         provider: cosign
         matchOIDCIdentity:
