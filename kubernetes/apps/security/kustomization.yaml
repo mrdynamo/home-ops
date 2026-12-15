@@ -10,3 +10,4 @@ resources:
   - ./namespace.yaml
   - ./authentik/ks.yaml
   - ./crowdsec/ks.yaml
+  - ./crowdsec-web-ui/ks.yaml

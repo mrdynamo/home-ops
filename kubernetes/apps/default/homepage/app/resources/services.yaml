@@ -199,6 +199,12 @@
             url: {{HOMEPAGE_VAR_PIHOLE02_URL}}
             # version: 6 # required if running v6 or higher, defaults to 5
             key: {{HOMEPAGE_VAR_PIHOLE02_API_KEY}}
+    - CrowdSec:
+        href: https://crowdsec.${INTERNAL_SECRET_DOMAIN}/
+        description: Intrusion detection alerts and decisions
+        icon: crowdsec.svg
+        namespace: security
+        app: crowdsec-web-ui
     - Nginx Proxy Manager:
         href: https://proxy.local.${SECRET_DOMAIN}/
         description: Reverse proxy instance
