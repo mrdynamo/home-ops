@@ -42,4 +42,57 @@ services:
         max-size: 10m
         max-file: "3"
 
-  # Phase 2 (2.2.2): CrowdSec agent + AppSec, credentials from /etc/vps/vps.env.
+  # CrowdSec agent + AppSec (private: external-exposure-hardening.md §2.2). It reads the
+  # NPMplus access log and sshd's auth log, and sends alerts to the cluster's CrowdSec API
+  # over the site-to-site VPN; it runs no local API. NPMplus reaches AppSec at
+  # http://crowdsec:7422 on this project's network; nothing is published on the host.
+  crowdsec:
+    container_name: crowdsec
+    image: ghcr.io/crowdsecurity/crowdsec:v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges=true
+    environment:
+      TZ: America/Chicago
+      DISABLE_LOCAL_API: "true"
+      LOCAL_API_URL: http://192.168.30.195:8080
+      AGENT_USERNAME: vps-01
+      # From /etc/vps/vps.env (deploy --env-file); the deploy fails if it's missing.
+      AGENT_PASSWORD: ${CROWDSEC_AGENT_PASSWORD:?missing from /etc/vps/vps.env}
+      # ZoeyVid/npmplus includes the AppSec virtual-patching and generic rules.
+      COLLECTIONS: ZoeyVid/npmplus crowdsecurity/sshd crowdsecurity/linux
+    configs:
+      - source: crowdsec-acquis
+        target: /etc/crowdsec/acquis.d/vps.yaml
+    volumes:
+      - /srv/vps/crowdsec/config:/etc/crowdsec
+      - /srv/vps/crowdsec/data:/var/lib/crowdsec/data
+      # Directories, not files, so log rotation doesn't leave a stale mount.
+      - /srv/vps/npmplus/nginx/logs:/var/log/npmplus:ro
+      - /var/log:/var/log/host:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+configs:
+  crowdsec-acquis:
+    content: |
+      filenames:
+        - /var/log/npmplus/access.log
+      labels:
+        type: npmplus
+      ---
+      filenames:
+        - /var/log/host/auth.log
+      labels:
+        type: syslog
+      ---
+      listen_addr: 0.0.0.0:7422
+      appsec_configs:
+        - crowdsecurity/appsec-default
+      name: appsec
+      source: appsec
+      labels:
+        type: appsec
