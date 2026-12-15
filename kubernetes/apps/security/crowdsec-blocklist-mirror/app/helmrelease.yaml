@@ -67,13 +67,33 @@ spec:
           type: RuntimeDefault
     service:
       app:
-        # The UCG fetches the list from here as a dynamic Network List (hardening doc 2.6)
-        type: LoadBalancer
-        annotations:
-          lbipam.cilium.io/ips: 192.168.30.196
         ports:
           http:
             port: *port
+    route:
+      app:
+        # The UCG loads the list as a dynamic Network List, which only accepts public
+        # HTTPS URLs (hardening doc 2.6). Only the list path is routed, so /metrics stays
+        # in-cluster; the edge proxy host only lets the home WAN address through.
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            url: "https://crowdsec-blocklist.${SECRET_DOMAIN}/security/blocklist?ipv4only"
+            interval: 15m
+            conditions: ["[STATUS] == 200"]
+        hostnames:
+          - "crowdsec-blocklist.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: external
+            namespace: kube-system
+            sectionName: https
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /security/blocklist
+            backendRefs:
+              - identifier: app
+                port: *port
     serviceMonitor:
       app:
         endpoints:
