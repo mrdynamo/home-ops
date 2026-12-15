@@ -3,12 +3,14 @@
 # Lists replace the image's lists; maps merge.
 blocklists:
   # The UCG loads this as a dynamic Network List (IPv4 only: request it with ?ipv4only).
-  # No auth: it only holds attacker IPs, and the LoadBalancer IP is only reachable on the LAN.
+  # No auth here: it only holds attacker IPs, and the edge proxy host in front of the public
+  # route only lets the home WAN address through.
   - format: plain_text
     endpoint: /security/blocklist
     authentication:
       type: none
 listen_uri: 0.0.0.0:41412
 log_media: stdout
-# Access logs show who fetched the list (Cilium DSR keeps the client's source IP).
+# Access logs show each fetch (the client address is the gateway; the real one is in
+# the edge proxy logs).
 enable_access_logs: true

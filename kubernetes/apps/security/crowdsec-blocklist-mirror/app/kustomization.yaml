@@ -8,6 +8,6 @@ resources:
 configMapGenerator:
   - name: crowdsec-blocklist-mirror
     files:
-      - crowdsec-blocklist-mirror.yaml.local=./resources/crowdsec-blocklist-mirror.yaml.local
+      - crowdsec-blocklist-mirror.yaml.local=./resources/crowdsec-blocklist-mirror.local.yaml
 generatorOptions:
   disableNameSuffixHash: true
