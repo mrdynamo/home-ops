@@ -15,3 +15,7 @@ spec:
   # Matches the v2.2.1 mapping in resources/truenas-mapping.conf (TrueNAS 25.04/25.10).
   # Bump both together; v2.3.0+ is for TrueNAS 27.
   url: https://raw.githubusercontent.com/Supporterino/truenas-graphite-to-prometheus/v2.2.1/dashboards/truenas_scale.json
+  patch:
+    scripts:
+      # Upstream pins "cet", which also hides the time picker's time zone setting.
+      - .timezone = "browser"
