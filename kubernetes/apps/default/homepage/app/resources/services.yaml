@@ -49,7 +49,7 @@
             url: {{HOMEPAGE_VAR_TRUENAS_URL}}
             key: {{HOMEPAGE_VAR_TRUENAS_API_KEY}}
             enablePools: true # optional, defaults to false
-            nasType: core # defaults to scale, must be set to 'core' if using enablePools with TrueNAS Core
+            version: 2 # JSON-RPC over WebSocket (TrueNAS 25.04+); REST is removed in 27
     - Longhorn:
         href: https://longhorn.${INTERNAL_SECRET_DOMAIN}
         description: Distributed k3s block storage

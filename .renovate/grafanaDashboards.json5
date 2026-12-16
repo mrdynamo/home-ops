@@ -23,6 +23,19 @@
       versioningTemplate: "regex:^(?<major>\\d+)$",
       autoReplaceStringTemplate: "dashboards/{{depName}}/revisions/{{newValue}}/download",
     },
+    {
+      // Matches the dashboard URL and the mapping's source comment, so both bump in one PR.
+      description: "Process the TrueNAS Graphite mapping and dashboard (not on grafana.com)",
+      customType: "regex",
+      managerFilePatterns: [
+        "/kubernetes/apps/storage/graphite-exporter/app/grafanadashboard\\.yaml$/",
+        "/kubernetes/apps/storage/graphite-exporter/app/resources/truenas-mapping\\.conf$/",
+      ],
+      matchStrings: [
+        "(?<depName>Supporterino/truenas-graphite-to-prometheus)/(?:blob/)?(?<currentValue>v\\d+\\.\\d+\\.\\d+)/",
+      ],
+      datasourceTemplate: "github-releases",
+    },
   ],
   packageRules: [
     {
@@ -42,6 +55,24 @@
       ],
       semanticCommitScope: "grafana-dashboards",
       semanticCommitType: "chore",
+    },
+    {
+      description: [
+        "TrueNAS Graphite mapping and dashboard: v2.3.0+ is for TrueNAS 27, so hold below it while nas-01 runs 25.10.",
+        "Never automerge: Renovate only bumps the URL and the mapping's source comment, so the PR must also",
+        "replace the mapping file's content.",
+      ],
+      matchDatasources: [
+        "github-releases"
+      ],
+      matchPackageNames: [
+        "Supporterino/truenas-graphite-to-prometheus"
+      ],
+      allowedVersions: "<2.3.0",
+      automerge: false,
+      prBodyNotes: [
+        "⚠️ Before merging, replace the mapping content with this release's file: `gh api 'repos/Supporterino/truenas-graphite-to-prometheus/contents/graphite_mapping.conf?ref={{{newVersion}}}' --jq .content | base64 -d` into `kubernetes/apps/storage/graphite-exporter/app/resources/truenas-mapping.conf`, keeping the source comment line on top.",
+      ],
     },
   ],
 }

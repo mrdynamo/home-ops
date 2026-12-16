@@ -86,14 +86,13 @@ spec:
         enabled: true
         endpoints:
           - port: http
+            # The mapping sets job="truenas" and instance="<hostname>"; keep them
+            # instead of the scrape target's (the dashboard filters on both).
+            honorLabels: true
             relabelings:
-              # TrueNAS pushes to whichever pod is running, so pod/instance are
-              # scrape-path details, not identity (the metrics carry hostname).
-              # Pin them so a pod restart continues the same series instead of
-              # starting a new one per pod.
-              - action: replace
-                replacement: graphite-exporter
-                targetLabel: instance
+              # TrueNAS pushes to whichever pod is running, so pod is a
+              # scrape-path detail, not identity. Drop it so a pod restart
+              # continues the same series instead of starting a new one.
               - action: labeldrop
                 regex: pod
     persistence:

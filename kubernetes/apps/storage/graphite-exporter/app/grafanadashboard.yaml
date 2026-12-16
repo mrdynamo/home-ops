@@ -11,13 +11,7 @@ spec:
       dashboards: grafana
   datasources:
     - datasourceName: prometheus
-      inputName: DS_PROMETHEUS
-  # envs:
-  #   - name: VAR_REPLICATIONDESTNAME
-  #     value: .*-dst
-  url: https://grafana.com/api/dashboards/19661/revisions/1/download
-  patch:
-    scripts:
-      # Upstream uses legendFormat __auto on a summed expression, which has no
-      # metric name, so Grafana falls back to printing the full label set.
-      - '(.panels[] | select(.title == "CPU Usage") | .targets[].legendFormat) = "CPU Usage"'
+      inputName: DS_MIMIR
+  # Matches the v2.2.1 mapping in resources/truenas-mapping.conf (TrueNAS 25.04/25.10).
+  # Bump both together; v2.3.0+ is for TrueNAS 27.
+  url: https://raw.githubusercontent.com/Supporterino/truenas-graphite-to-prometheus/v2.2.1/dashboards/truenas_scale.json
