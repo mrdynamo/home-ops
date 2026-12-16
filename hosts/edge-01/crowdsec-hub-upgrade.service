@@ -1,0 +1,15 @@
+# Installed on edge-01 as /etc/systemd/system/crowdsec-hub-upgrade.service (edge-01.bu on a
+# rebuild; by hand on the running host, private: external-exposure-hardening.md §2.10).
+# Runs crowdsec-hub-upgrade.sh from the repo clone that edge-deploy.service keeps current.
+[Unit]
+Description=Update CrowdSec hub items and restart the agent if any changed
+After=docker.service network-online.target var-mnt-data.mount
+Wants=network-online.target
+Requires=docker.service var-mnt-data.mount
+# Skipped until edge-deploy.service has cloned the repo.
+ConditionPathExists=/var/mnt/data/repo/hosts/edge-01/crowdsec-hub-upgrade.sh
+
+[Service]
+Type=oneshot
+TimeoutStartSec=10min
+ExecStart=/bin/bash /var/mnt/data/repo/hosts/edge-01/crowdsec-hub-upgrade.sh

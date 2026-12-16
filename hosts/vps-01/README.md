@@ -9,6 +9,9 @@ terminates TLS, and proxies over the site-to-site VPN to the cluster's `external
 | [compose.yaml](compose.yaml) | NPMplus and the CrowdSec agent (log parsing + AppSec for NPMplus), pinned by digest (Renovate updates them). |
 | [vps-deploy.service](vps-deploy.service) | Pulls `hosts/vps-01` from `main` and runs `docker compose up -d`. |
 | [vps-deploy.timer](vps-deploy.timer) | Runs the service 2 minutes after boot, then every 10 minutes. |
+| [crowdsec-hub-upgrade.sh](crowdsec-hub-upgrade.sh) | Updates the CrowdSec hub (new AppSec virtual patches) and restarts the agent only when something changed. Identical to the edge-01 copy. |
+| [crowdsec-hub-upgrade.service](crowdsec-hub-upgrade.service) | Runs the script from `/srv/vps/repo`, so script changes deploy with the next pull. |
+| [crowdsec-hub-upgrade.timer](crowdsec-hub-upgrade.timer) | Runs the service hourly, at a random point in the first 20 minutes. |
 
 On the VPS:
 
@@ -241,3 +244,27 @@ The old NPM comes back with its own data and certificates. NPMplus's data stays 
    ```
 
 2. Cloudflare → **My Profile → API Tokens**: delete the token the old NPM used (keep the new one from A.8).
+
+## CrowdSec hub refresh
+
+The CrowdSec image only updates its hub items when the container starts, so new AppSec virtual-patching rules would wait for the next image bump. `crowdsec-hub-upgrade.timer` checks hourly and restarts the agent only when an item or data file changed; the restart takes seconds, and NPMplus passes requests through uninspected meanwhile (`APPSEC_FAILURE_ACTION=passthrough`). Existing connections are not affected.
+
+Install once, after the files are on `main` and `vps-deploy` has pulled them (within 10 minutes). One command at a time:
+
+```sh
+sudo curl -fsSL -o /etc/systemd/system/crowdsec-hub-upgrade.service https://raw.githubusercontent.com/mrdynamo/home-ops/main/hosts/vps-01/crowdsec-hub-upgrade.service
+```
+
+```sh
+sudo curl -fsSL -o /etc/systemd/system/crowdsec-hub-upgrade.timer https://raw.githubusercontent.com/mrdynamo/home-ops/main/hosts/vps-01/crowdsec-hub-upgrade.timer
+```
+
+```sh
+sudo systemctl daemon-reload && sudo systemctl enable --now crowdsec-hub-upgrade.timer
+```
+
+Run it once and read the result. Expect `No hub change; agent left running.` or `Restarting the agent.`:
+
+```sh
+sudo systemctl start crowdsec-hub-upgrade.service; journalctl -u crowdsec-hub-upgrade.service -n 20 --no-pager
+```

@@ -1,0 +1,11 @@
+# Installed on vps-01 as /etc/systemd/system/crowdsec-hub-upgrade.timer (see README.md).
+[Unit]
+Description=Update CrowdSec hub items hourly
+
+[Timer]
+# Calendar-based, not OnUnitActiveSec: keeps firing while the service is skipped by its condition.
+OnCalendar=hourly
+RandomizedDelaySec=20min
+
+[Install]
+WantedBy=timers.target

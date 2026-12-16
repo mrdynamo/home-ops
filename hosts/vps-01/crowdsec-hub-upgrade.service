@@ -1,0 +1,14 @@
+# Installed on vps-01 as /etc/systemd/system/crowdsec-hub-upgrade.service (see README.md).
+# Runs crowdsec-hub-upgrade.sh from the repo clone that vps-deploy.service keeps current.
+[Unit]
+Description=Update CrowdSec hub items and restart the agent if any changed
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+# Skipped until vps-deploy.service has cloned the repo.
+ConditionPathExists=/srv/vps/repo/hosts/vps-01/crowdsec-hub-upgrade.sh
+
+[Service]
+Type=oneshot
+TimeoutStartSec=10min
+ExecStart=/bin/bash /srv/vps/repo/hosts/vps-01/crowdsec-hub-upgrade.sh
