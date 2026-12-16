@@ -78,6 +78,16 @@ storage:
     - path: /etc/sysupdate.d/noop.conf
       contents:
         source: https://extensions.flatcar.org/extensions/noop.conf
+    # Hourly CrowdSec hub refresh. The unit files are fetched from main at first boot; the
+    # script they run comes from the repo clone that edge-deploy.service keeps current.
+    - path: /etc/systemd/system/crowdsec-hub-upgrade.service
+      mode: 0644
+      contents:
+        source: https://raw.githubusercontent.com/mrdynamo/home-ops/main/hosts/edge-01/crowdsec-hub-upgrade.service
+    - path: /etc/systemd/system/crowdsec-hub-upgrade.timer
+      mode: 0644
+      contents:
+        source: https://raw.githubusercontent.com/mrdynamo/home-ops/main/hosts/edge-01/crowdsec-hub-upgrade.timer
   links:
     - path: /etc/extensions/docker-compose.raw
       target: /opt/extensions/docker-compose/docker-compose-5.8.1-x86-64.raw
@@ -131,3 +141,6 @@ systemd:
 
         [Install]
         WantedBy=timers.target
+    # Unit files come from storage.files above.
+    - name: crowdsec-hub-upgrade.timer
+      enabled: true
