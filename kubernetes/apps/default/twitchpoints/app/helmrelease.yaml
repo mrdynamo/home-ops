@@ -27,7 +27,7 @@ spec:
           app:
             image:
               repository: ghcr.io/mpforce1/twitch-channel-points-miner
-              tag: 2.3.0@sha256:6cb49d7768c39a482fba8206975cbef4026bdb845df56fed00130c4d9e4a665b
+              tag: 2.4.0@sha256:280b7337234b0a00df474eab3a896b2d48914b34a1f659b255d006d667ff2946
             env:
               TZ: America/Chicago
               TERM: xterm-256color
