@@ -95,6 +95,13 @@ spec:
               # continues the same series instead of starting a new one.
               - action: labeldrop
                 regex: pod
+            metricRelabelings:
+              # TrueNAS' own disk plugin repeats disk_busy/disk_io/disk_io_ops under
+              # its disk identifiers; /proc/diskstats reports the same disks as sdX
+              # with every metric, so keep only those.
+              - action: drop
+                sourceLabels: [disk]
+                regex: _(serial_lunid|devicename)_.*
     persistence:
       config-file:
         type: configMap
