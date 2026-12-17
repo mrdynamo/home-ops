@@ -85,6 +85,13 @@ spec:
           enabled: true
       replicas: 1
       rollOutPods: true
+    # A DSR flow that the router moves to another node mid-connection gets the 8-byte DSR
+    # IP option on every packet, so a full-size segment no longer fits the 1500 MTU.
+    # Without this the packet is dropped silently ("FIB lookup failed") and the client
+    # retransmits it until TCP gives up; with it the node answers ICMP
+    # fragmentation-needed and the client lowers its PMTU. docs/gateway-ecmp-stream-resets.md §10
+    pmtuDiscovery:
+      enabled: true
     prometheus:
       enabled: true
       serviceMonitor:

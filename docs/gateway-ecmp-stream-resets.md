@@ -1,6 +1,6 @@
 ---
 title: Gateway Stream Resets (UCG Ultra Fast Path vs BGP ECMP)
-description: Why long-lived HTTPS streams through the Cilium Gateways are reset about every 5 minutes, the evidence that pins it on the UniFi gateway's fast path disagreeing with its own ECMP route, and the options to fix it while keeping ECMP.
+description: Why long-lived HTTPS streams through the Cilium Gateways are reset about every 5 minutes, the evidence that pins it on the UniFi gateway's fast path disagreeing with its own ECMP route, the options to fix it while keeping ECMP, and the MTU blackhole the same fast path causes on DSR LoadBalancer IPs (§10).
 ---
 
 # Gateway Stream Resets (UCG Ultra Fast Path vs BGP ECMP)
@@ -14,6 +14,8 @@ description: Why long-lived HTTPS streams through the Cilium Gateways are reset 
 > **Workaround (current):** internal clients use the Dispatcharr LoadBalancer IP (`http://192.168.30.112:9191`), verified with ynoTV 13:03–13:30 across five marks.
 >
 > **Watch:** with acceleration on, any long-lived stream through a Gateway IP or FQDN from the LAN is reset about every 5 minutes. A new streaming client must be pointed at the LB IP.
+>
+> **2026-12-16:** the fast path also blackholes full-size client packets on the DSR LoadBalancer IPs when it moves a flow to a node that forwards to a remote pod (§10). Fixed with Cilium `pmtuDiscovery.enabled: true`, plus the `CiliumFIBLookupDrops` and `CiliumDSRFragNeededRepeating` alerts.
 
 ---
 
@@ -117,7 +119,7 @@ Router info at capture time: `nft` not installed, no IPS (Suricata) process visi
 | Where TCP terminates | `cilium-envoy` on the node that receives the packet (host network, BPF/TPROXY redirect to the **local** proxy) | The Dispatcharr pod |
 | Packet arrives at another node mid-flow | That node has no socket → kernel RST | maglev picks the same backend pod on every node; packet is forwarded there |
 | Return traffic | From the owning node's Envoy | DSR: straight from the pod |
-| Result when the router moves a flow | Connection reset | Connection survives |
+| Result when the router moves a flow | Connection reset | Connection survives, **unless** the client then sends a full-size packet and the backend is on another node: before `pmtuDiscovery` that packet was dropped silently (§10) |
 
 ## 6. Fix options (all keep ECMP)
 
@@ -244,6 +246,56 @@ In the pcap, RSTs from `192.168.30.201` whose source MAC is not the node holding
 - [ ] Decide whether to build the pod-based Gateway (§6.2). Until then, the LB-IP workaround stays.
 - [ ] Optional: report to Ubiquiti (§6.1) and file the two ynoTV bugs (§7).
 - [ ] Optional: verify AerioTV is also reset (stream across a mark and watch Dispatcharr for a reconnect from that client).
+- [ ] DSR MTU blackhole on split flows (§10): `pmtuDiscovery.enabled: true` and the `CiliumFIBLookupDrops` / `CiliumDSRFragNeededRepeating` alerts. After the rollout, check §10.5 and watch for a week that the FIB drops stay at zero.
+
+## 10. DSR LB paths: MTU blackhole on split flows (2026-12-16)
+
+The fast path doesn't only break the Gateways. On the maglev/DSR LoadBalancer IPs it can blackhole single packets, which stalls a connection for up to ~16 minutes instead of resetting it.
+
+### 10.1 Symptom
+
+`CrowdSecEdgeAgentHeartbeatStale` fired for edge-01 (heartbeat gap 21:18:35–21:35:28 CT) and cleared by itself. The edge host, its NPMplus bouncer and the LAPI were healthy throughout:
+
+- The bouncer on the same host kept pulling `/v1/decisions/stream` every ~8 s for the whole gap.
+- Other agents logged in to the LAPI in ~200 ms during the gap.
+- The LAPI logged the agent's token refresh as `POST /v1/watchers/login 401 16m6.6s`: it received the headers at the start of the gap and never the body.
+- The agent logged `read tcp …->192.168.30.195:8080: read: connection timed out` on that login, then `heartbeat error: … could not get jwt token`. Every agent API call waits behind the token refresh, so heartbeats stopped too.
+
+### 10.2 Root cause
+
+1. edge-01's connections to the LAPI LB IP (`.195`) normally enter the cluster through one node. The UCG fast path sent packets of some established connections to a **different** node: the same client ports were in Cilium conntrack on both nodes.
+2. When a node's first packet of a connection is not a SYN, Cilium (`bpf/lib/lb.h`, `lb_need_dsr_info`) sets `need_dsr_info` on the entry ("forced DSR info") and adds the 8-byte DSR IPv4 option to **every** later packet of that connection, instead of only the SYN. `cilium-dbg bpf ct list global` prints that bit (0x4) as `Nat64`; in 1.20 it is `need_dsr_info`.
+3. A full-size 1500-byte segment becomes 1508 bytes. `dsr_is_too_big()` only checks the size when `ENABLE_DSR_ICMP_ERRORS` is compiled in, which needs `pmtuDiscovery.enabled` (default `false`). Without it the option is added anyway, the kernel FIB lookup returns `FRAG_NEEDED`, and Cilium drops the packet as `FIB lookup failed`. No ICMP goes back, so the client never lowers its PMTU and retransmits the same segment until TCP gives up (`tcp_retries2`, ~16 min).
+4. Small packets fit, so only large client→server requests hang. The agent's login is its only large request (the body lists every installed scenario).
+
+It only bites when the backend pod is on another node, because a node that delivers to a local backend doesn't add the option. Replies (DSR, straight from the pod) are never affected.
+
+### 10.3 Evidence
+
+| Check | Result |
+|---|---|
+| `cilium_drop_count_total{reason="FIB lookup failed"}` | Only on the node the flows were moved to, only during the stall: 9 drops in the first 2 min, then 1 every 2 min. That is the TCP retransmission backoff of one segment (RTO doubling up to the 120 s cap). |
+| Earlier edge-01 heartbeat gaps (2026-12-15 13:30, 2026-12-16 05:18 and 10:18) | Each matches a burst of the same drops on the same node. At 10:18 the login completed after 3m35s, once a retransmission took another path. |
+| Conntrack on the entry node | Every edge-01 → `.195` entry had `need_dsr_info` set, including the stalled connection's port. None of the entries on the node the flows normally enter had it. |
+| Other services | Forced entries also existed for Dispatcharr (`.112`) and Plex (`.110`) on nodes that forward to their pods. No drops so far: those clients mostly send small requests. |
+
+### 10.4 Fix
+
+`pmtuDiscovery.enabled: true` in the Cilium HelmRelease. The node that would add the option to an oversized packet answers ICMP fragmentation-needed (MTU 1492) instead. The client lowers its PMTU for that destination and resends, and the connection survives. It does nothing about the fast path itself; flows still get split.
+
+Alerts (`kubernetes/apps/kube-system/cilium/app/prometheusrule.yaml`):
+
+- `CiliumFIBLookupDrops`: any `FIB lookup failed` drop. After the fix, oversized DSR packets no longer reach the FIB lookup, so a drop here is a new problem.
+- `CiliumDSRFragNeededRepeating`: ≥5 `Fragmentation needed` events on a node in 10 min, for 10 min. Each split flow should cost one ICMP reply. A steady rate means the replies are filtered somewhere between the cluster and the client.
+
+Alternatives not taken: `externalTrafficPolicy: Local` (fixes one service only), `maximum-paths 1` (§6.4), MSS clamping on the clients (per host, hides the problem), a larger underlay MTU (every node, the switch and the vSwitch).
+
+### 10.5 Verify after the rollout
+
+- `kubectl -n kube-system get cm cilium-config -o jsonpath='{.data.enable-pmtu-discovery}'` prints `true`.
+- Every cilium-agent has `#define ENABLE_DSR_ICMP_ERRORS 1` in `/var/run/cilium/state/globals/node_config.h`.
+- Forced-mode entries on a node: `cilium-dbg bpf ct list global | grep '^TCP SVC' | grep -E 'Flags=0x[0-9a-f]*[4567cdef] '`.
+- Live drops on a node: `cilium-dbg monitor --type drop` in its cilium-agent (with `timeout` so it ends by itself).
 
 ## Sources
 
