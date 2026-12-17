@@ -60,6 +60,13 @@ spec:
       enabled: true
       relay:
         enabled: true
+      # The default "helm" method reuses the existing leaf certs on every upgrade and
+      # never renews them, so they expired one year after the first install and
+      # hubble-relay could no longer start. certgen reissues them on a schedule instead.
+      tls:
+        auto:
+          method: cronJob
+          schedule: "0 3 1 */4 *"
       ui:
         standalone:
           enabled: true
