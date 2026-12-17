@@ -1,0 +1,11 @@
+---
+# Prepended to the image's stock profiles.yaml and replaces its default_ip_remediation profile.
+# The ban grows 4 h per earlier decision for the IP (any scenario, kept for the 7d flush.max_age), capped at 7 days.
+name: escalating_ip_remediation
+filters:
+  - Alert.Remediation == true && Alert.GetScope() == "Ip"
+decisions:
+  - type: ban
+    duration: 4h
+duration_expr: "Sprintf('%dh', min((GetDecisionsCount(Alert.GetValue()) + 1) * 4, 168))"
+on_success: break

@@ -8,3 +8,11 @@ resources:
   - ./helmrelease.yaml
   - ./prometheusrule.yaml
   - ./service.yaml
+configMapGenerator:
+  - name: crowdsec-profiles-local
+    files:
+      - profiles.yaml.local=./resources/profiles.local.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled

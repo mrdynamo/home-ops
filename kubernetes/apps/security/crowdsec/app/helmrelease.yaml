@@ -63,6 +63,8 @@ spec:
             name: *secret
       podAnnotations:
         secret.reloader.stakater.com/reload: *secret
+        # subPath mounts never update in place, so a profile edit needs a restart.
+        configmap.reloader.stakater.com/reload: &profiles crowdsec-profiles-local
         k8s.ksgate.org/postgres-ready: |
           {
             "apiVersion": "postgresql.cnpg.io/v1",
@@ -109,12 +111,19 @@ spec:
               csi.cert-manager.io/key-usages: client auth
               csi.cert-manager.io/common-name: ${APP}
               csi.cert-manager.io/dns-names: $${POD_NAME}.$${POD_NAMESPACE}.svc.cluster.local
+        - name: &volume-profiles profiles-local
+          configMap:
+            name: *profiles
       extraVolumeMounts:
         - name: *volume-ca
           mountPath: /var/run/secrets/root-ca
           readOnly: true
         - name: *volume-postgres
           mountPath: /var/run/secrets/postgres
+          readOnly: true
+        - name: *volume-profiles
+          mountPath: /etc/crowdsec/profiles.yaml.local
+          subPath: profiles.yaml.local
           readOnly: true
       resources:
         requests:
