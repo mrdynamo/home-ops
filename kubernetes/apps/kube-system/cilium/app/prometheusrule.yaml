@@ -1,0 +1,48 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cilium
+spec:
+  groups:
+    - name: cilium
+      rules:
+        # With pmtuDiscovery on, a DSR packet that outgrows the MTU is answered with ICMP
+        # fragmentation-needed instead of reaching the FIB lookup, so any "FIB lookup failed"
+        # drop means a packet was dropped with no reply to the client. One stuck TCP
+        # segment shows up as ~9 drops in the first 2 minutes, then one every 2 minutes
+        # until the client gives up (~16 min). docs/gateway-ecmp-stream-resets.md §10
+        - alert: CiliumFIBLookupDrops
+          annotations:
+            summary: >-
+              Cilium on {{ $labels.node }} is dropping packets with "FIB lookup failed".
+            description: >-
+              {{ $value | humanize }} packets dropped on {{ $labels.node }} in the last 5 minutes
+              because the forwarding route lookup failed. A run of drops every ~2 minutes is
+              a client retransmitting one stuck segment. Capture the flow with
+              `cilium-dbg monitor --type drop` in the node's cilium-agent and check
+              docs/gateway-ecmp-stream-resets.md §10.
+          expr: >-
+            sum by (node) (increase(cilium_drop_count_total{reason="FIB lookup failed"}[5m])) > 0
+          keep_firing_for: 10m
+          labels:
+            severity: warning
+        # Each split flow normally costs one ICMP reply: the client lowers its PMTU and
+        # resends. A steady stream means the replies aren't reaching the clients (an ICMP
+        # filter on the path), so those flows are stuck as before.
+        - alert: CiliumDSRFragNeededRepeating
+          annotations:
+            summary: >-
+              Cilium on {{ $labels.node }} keeps answering DSR packets with fragmentation-needed.
+            description: >-
+              {{ $value | humanize }} oversized DSR packets on {{ $labels.node }} in the last
+              10 minutes. Clients should lower their PMTU after the first ICMP reply, so a
+              steady rate means the ICMP isn't reaching them. Find the client with
+              `cilium-dbg monitor --type drop` in the node's cilium-agent and check the
+              firewall between it and the cluster. docs/gateway-ecmp-stream-resets.md §10
+          expr: >-
+            sum by (node) (increase(cilium_drop_count_total{reason="Fragmentation needed"}[10m])) >= 5
+          for: 10m
+          labels:
+            severity: warning
