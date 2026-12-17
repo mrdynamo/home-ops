@@ -125,14 +125,14 @@
       versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>[a-z0-9.-]+)$",
     },
     {
-      // Handle NPMplus date tags (e.g. 2026-12-09-r2) used by hosts/edge-01/compose.yaml.
+      // Handle NPMplus date tags (e.g. 2026-12-09-r2) used by hosts/edge-01 and hosts/vps-01 compose.yaml.
       // Mutable tags (latest, beta, develop, caddy) don't match and are never proposed.
       // https://docs.renovatebot.com/modules/versioning/regex/
       matchDatasources: [
         "docker"
       ],
       matchPackageNames: [
-        "docker.io/zoeyvid/npmplus"
+        "ghcr.io/zoeyvid/npmplus"
       ],
       versioning: "regex:^(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})-r(?<build>\\d+)$",
     },

@@ -6,7 +6,7 @@ name: vps
 services:
   npmplus:
     container_name: npmplus
-    image: docker.io/zoeyvid/npmplus:2026-12-09-r2@sha256:9a148e06f8e3a4d86dc5e41a692a430eca65f93d50db34bc841c1c2b4666e391
+    image: ghcr.io/zoeyvid/npmplus:2026-12-09-r2@sha256:9a148e06f8e3a4d86dc5e41a692a430eca65f93d50db34bc841c1c2b4666e391
     restart: unless-stopped
     # Bridge networking with published ports, not host networking: the Oracle Ubuntu image's
     # host firewall rejects everything but SSH in INPUT, and published ports bypass it (DNAT),

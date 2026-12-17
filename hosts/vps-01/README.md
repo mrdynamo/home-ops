@@ -45,7 +45,7 @@ database migration (an NPM 2.17 database needs an NPMplus `develop` build to mig
 3. Pull the NPMplus image now, so the cutover doesn't wait for the download:
 
    ```sh
-   sudo docker pull docker.io/zoeyvid/npmplus:2026-12-09-r2@sha256:9a148e06f8e3a4d86dc5e41a692a430eca65f93d50db34bc841c1c2b4666e391
+   sudo docker pull ghcr.io/zoeyvid/npmplus:2026-12-09-r2@sha256:9a148e06f8e3a4d86dc5e41a692a430eca65f93d50db34bc841c1c2b4666e391
    ```
 
    Use the digest in `compose.yaml` if Renovate has updated it since.
