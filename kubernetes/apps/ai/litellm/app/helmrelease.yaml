@@ -60,11 +60,10 @@ spec:
           app:
             image:
               repository: ghcr.io/berriai/litellm
-              # 1.112+ records Claude subscription OAuth usage at $0. Going past
-              # 1.111 needs >= 1.114.0 plus `price_subscriptions_at_api_rates: true`
-              # under litellm_settings in config.yaml to keep PAYG-equivalent costs.
+              # >= 1.114.0 needs `price_subscriptions_at_api_rates: true` in
+              # config.yaml, or Claude subscription usage is recorded at $0.
               # https://togithub.com/BerriAI/litellm/pull/56313
-              tag: 1.111.1@sha256:83ead050a8e93842f3468a6cad3c43a0abb267915cdc84a0db8354cfd42dfd7c
+              tag: 1.114.1@sha256:978a6546f3789c5632eed2416c3fd9e908632d7ce330ab9ba3d48fe1022029d6
             args:
               - --config=/app/config.yaml
             env:
