@@ -608,6 +608,10 @@ general_settings:
   store_model_in_db: true
   supported_db_objects: [guardails, vector_stores, pass_through_endpoints, prompts]
   store_prompts_in_spend_logs: true
+  # Since 1.114.0, unset means the Redis spend queues for ordinary requests;
+  # true keeps every request on the SpendLogs ledger, as it was on 1.111.
+  # https://togithub.com/BerriAI/litellm/pull/58604
+  use_spend_logs_ledger: true
   use_redis_transaction_buffer: true # HA
   enable_mcp_registry: true
   require_key_mcp_access_defined: true
@@ -643,6 +647,11 @@ litellm_settings:
   success_callback: ["prometheus"]
   prometheus_adapter: true
   require_auth_for_metrics_endpoint: false
+  # 1.112+ records Claude subscription OAuth usage at $0; price it at the
+  # per-model API rates instead, so spend shows the PAYG-equivalent cost.
+  # Also counts it against key/team/user budgets, as 1.111 did.
+  # https://togithub.com/BerriAI/litellm/pull/56313
+  price_subscriptions_at_api_rates: true
   cache: true
   cache_params:
     type: redis
