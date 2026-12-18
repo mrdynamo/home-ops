@@ -27,7 +27,7 @@ spec:
           app:
             image:
               repository: lscr.io/linuxserver/calibre
-              tag: 9.20.0@sha256:fe04361904c585c3fed54b2f61ab84278f8142377f869108f7edd4bcf62ad446
+              tag: 9.21.0@sha256:dc3f07af6c3e015b8e7a81355aa03de6c9041cd0d35548d123d454a8f9ac9d7a
             env:
               TZ: America/Chicago
               PUID: 1000
