@@ -119,9 +119,11 @@ breaking change that affects a feature we don't use is not actionable.
 #### Resource blast-radius via Konflate (required)
 
 The review environment has the **Konflate MCP server** wired through LiteLLM. Konflate
-renders the PR's applied YAML against the cluster state at submission time and produces
-caution lints (data-loss, immutable-field, RBAC, suspend/prune), image-tag changes, and
-render failures — signals a raw `git diff` cannot show. Use the following tools on every
+renders the PR's applied YAML at the PR head and at its merge-base, diffs the two
+renders, and produces caution lints (data-loss, immutable-field, RBAC, suspend/prune),
+image-tag changes, and render failures — signals a raw `git diff` cannot show. It
+compares two renders, not the live cluster, so a flagged resource may not exist in the
+cluster at all (a hook Job deleted by `hook-succeeded`, for example). Use the following tools on every
 PR that touches Kubernetes manifests, HelmReleases, OCIRepositories, Kustomizations, or
 Flux resources (LiteLLM prefixes the server's tool names, so the advertised routes
 may read `mcp__konflate__konflate-get_pr_summary` and so on; call them by the
@@ -143,14 +145,26 @@ Cross-reference the upstream-vs-repo findings above with Konflate's caution lint
   unless the operator has confirmed otherwise in the PR thread, or the resource is a
   Helm hook (see below). Always emit a matching structured `finding` with
   `category: "compatibility"`.
-- **Helm hook exception**: before promoting an immutable-field caution, read the
-  resource's template in the chart (via `get_pr_diff` or the chart source at the new
-  tag). If it carries a `helm.sh/hook` annotation, Helm never patches it: it creates
-  the hook fresh on each install/upgrade and, with `helm.sh/hook-delete-policy`
-  `before-hook-creation` (or `hook-succeeded`), deletes the old copy first. An
-  immutable-field change on such a resource (typically a CRD-install or migration
-  Job whose image tag moved) cannot fail the apply. Report it as `info` at most and
-  name the hook annotation as the reason. Only keep it as a `blocker` if the hook has
+- **Helm hook exception**: Konflate's immutable-field lint does not check hook
+  annotations, so it flags hook Jobs that Helm never patches. Before promoting an
+  immutable-field caution on a Job, first check the **Known Helm hook Jobs** list in
+  the repo standards: a Job listed there is a verified hook, so report it as `info`
+  without spending tool calls. Otherwise, work out whether the rendered resource
+  carries a `helm.sh/hook` annotation. `get_pr_diff` folds unchanged lines (`… N
+  unchanged lines …`), so the annotations are usually hidden there, and their absence
+  from the diff proves nothing. Many charts also set the annotation through values
+  rather than literally in the template (for example `{{- with
+  .Values.<component>.jobAnnotations }}`). In that case read the chart's `values.yaml`
+  default at the new tag, plus any override in this repo's HelmRelease values. Never
+  conclude "the chart does not mark this Job as a hook" just because the template
+  file has no literal `helm.sh/hook` string. If the rendered Job is a hook, Helm
+  never patches it: hooks are not part of the release manifest. Helm creates the hook
+  fresh only when its event fires (a `post-install`-only hook never runs on upgrade
+  at all), and with `helm.sh/hook-delete-policy` `before-hook-creation` (or
+  `hook-succeeded`) it deletes the old copy first. An immutable-field change on such
+  a resource (typically a CRD-install, migration or startup-check Job whose image tag
+  moved) cannot fail the apply. Report it as `info` at most and name the hook
+  annotation as the reason. Only keep it as a `blocker` if the hook has
   no delete policy that removes the previous copy, since Helm then fails creating a
   Job whose name already exists.
 - **Image changes** from Konflate that you did not surface from the upstream release

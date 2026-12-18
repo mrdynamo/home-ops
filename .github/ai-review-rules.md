@@ -154,3 +154,25 @@ them, trust the files and say so in the review.
   `pre-install,pre-upgrade` hook Job with `hook-delete-policy:
   before-hook-creation,hook-succeeded`. Helm recreates that Job on every upgrade, so a
   changed image tag or pod template on it is not an immutable-field blocker.
+- **Known Helm hook Jobs**: Konflate flags every Job whose `spec.template` changes,
+  hook or not. The Jobs below were verified as hooks by rendering each chart with
+  this repo's values (no values here override their annotations). An immutable-field
+  caution on any of them is `info` only, never a blocker, and needs no further
+  lookup:
+
+  | Chart | Job | `helm.sh/hook` | Delete policy | Set by |
+  | --- | --- | --- | --- | --- |
+  | cert-manager | `cert-manager-startupapicheck` | `post-install` (never runs on upgrade) | `before-hook-creation,hook-succeeded` | values `startupapicheck.jobAnnotations`, not the template |
+  | longhorn | `longhorn-pre-upgrade` | `pre-upgrade` | `hook-succeeded,before-hook-creation,hook-failed` | template |
+  | longhorn | `longhorn-post-upgrade` | `post-upgrade` | `hook-succeeded,before-hook-creation` | template |
+  | longhorn | `longhorn-uninstall` | `pre-delete` | `before-hook-creation,hook-succeeded` | template |
+  | kube-prometheus-stack | `*-admission-create` | `pre-install,pre-upgrade` | `before-hook-creation,hook-succeeded` | template |
+  | kube-prometheus-stack | `*-admission-patch` | `post-install,post-upgrade` | `before-hook-creation,hook-succeeded` | template |
+  | renovate-operator | `*-crd-install` | `pre-install,pre-upgrade` | `before-hook-creation,hook-succeeded` | template |
+
+  Re-check an entry only if the PR changes that chart's hook values or the chart's
+  release notes mention a change to the Job's hook annotations. For a Job not on this
+  list, check the rendered annotations as the prompt describes, including any set
+  through values. A Job that really is a plain release resource (no `helm.sh/hook`)
+  is a genuine blocker: Helm patches it and the API server rejects the change to
+  `spec.template`.
