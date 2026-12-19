@@ -78,6 +78,12 @@ storage:
     - path: /etc/sysupdate.d/noop.conf
       contents:
         source: https://extensions.flatcar.org/extensions/noop.conf
+    # Runs the compose transfer above on each systemd-sysupdate.service run and re-merges the
+    # extensions. Fetched from main at first boot; copy changes to the running host by hand.
+    - path: /etc/systemd/system/systemd-sysupdate.service.d/docker-compose.conf
+      mode: 0644
+      contents:
+        source: https://raw.githubusercontent.com/mrdynamo/home-ops/main/hosts/edge-01/systemd-sysupdate-docker-compose.conf
     # Hourly CrowdSec hub refresh. The unit files are fetched from main at first boot; the
     # script they run comes from the repo clone that edge-deploy.service keeps current.
     - path: /etc/systemd/system/crowdsec-hub-upgrade.service
@@ -99,17 +105,14 @@ systemd:
     # after an update reboot, without waiting for edge-deploy.timer.
     - name: docker.service
       enabled: true
+    # The service's drop-in comes from storage.files above.
     - name: systemd-sysupdate.timer
       enabled: true
-    - name: systemd-sysupdate.service
-      dropins:
-        - name: docker-compose.conf
-          contents: |
-            [Service]
-            ExecStartPre=/usr/lib/systemd/systemd-sysupdate -C docker-compose update
-            # The bakery snippet requests a reboot here; compose is a plain CLI binary,
-            # so re-merging the extensions is enough.
-            ExecStartPost=/usr/bin/systemd-sysext refresh
+    # Enabled along with systemd-sysupdate.timer, but there is nothing for it to do: the only
+    # /etc/sysupdate.d transfer is the bakery's noop.conf placeholder, so `systemd-sysupdate
+    # reboot` fails every day with "Couldn't find any suitable installed versions".
+    - name: systemd-sysupdate-reboot.timer
+      mask: true
     - name: edge-deploy.service
       contents: |
         [Unit]
