@@ -65,6 +65,19 @@ services:
       # The directory, not the file, so log rotation doesn't leave a stale mount.
       - /var/mnt/data/npmplus/nginx/logs:/var/log/npmplus:ro
 
+networks:
+  # Only crowdsec uses this network (npmplus is on the host network). The UCG fast path can
+  # move an agent → CrowdSec API connection to a node that adds Cilium's 8-byte DSR option to
+  # every packet, so a full 1500-byte packet no longer fits. Cilium answers with ICMP
+  # fragmentation-needed, but on v1.20.x that ICMP has a bad checksum
+  # (https://github.com/cilium/cilium/issues/48297; the v1.20 backport was reverted in
+  # https://github.com/cilium/cilium/pull/50128). The container never lowers its MTU, and
+  # large uploads (login, usage metrics) stall for minutes. 1492 leaves room for the option.
+  # Remove once the Cilium fix ships. docs/gateway-ecmp-stream-resets.md §10
+  default:
+    driver_opts:
+      com.docker.network.driver.mtu: "1492"
+
 configs:
   crowdsec-acquis:
     content: |
