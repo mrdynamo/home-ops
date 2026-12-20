@@ -525,7 +525,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Bitrate"
+              "options": "Output Bitrate"
             },
             "properties": [
               {
@@ -538,7 +538,11 @@
               },
               {
                 "id": "custom.width",
-                "value": 90
+                "value": 115
+              },
+              {
+                "id": "description",
+                "value": "ffmpeg's output bitrate for the channel, the same value as Output Bitrate on Dispatcharr's Stats page. Closely tracks the provider's bitrate when the stream profile copies video. Blank for stream profiles that don't run ffmpeg."
               }
             ]
           },
@@ -639,7 +643,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "dispatcharr_stream_current_bitrate_bps\n* on(channel_uuid, channel_number) group_left(channel_name, logo_url, state, provider, profile_name, resolution)\n    dispatcharr_stream_metadata",
+          "expr": "dispatcharr_stream_transcode_bitrate_bps\n* on(channel_uuid, channel_number) group_left(channel_name, logo_url, state, provider, profile_name, resolution)\n    dispatcharr_stream_metadata",
           "format": "table",
           "hide": false,
           "instant": true,
@@ -761,7 +765,7 @@
             "renameByName": {
               "Value": "Uptime",
               "Value #A": "Uptime",
-              "Value #C": "Bitrate",
+              "Value #C": "Output Bitrate",
               "Value #D": "Buffer",
               "channel_name": "Name",
               "channel_number": "Channel",
@@ -993,13 +997,17 @@
               {
                 "id": "custom.minWidth",
                 "value": 50
+              },
+              {
+                "id": "description",
+                "value": "Total bytes sent to the client on this connection. Blank for HLS clients, because Dispatcharr doesn't track bytes for HLS output."
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Rate"
+              "options": "Bitrate (2m avg)"
             },
             "properties": [
               {
@@ -1009,6 +1017,10 @@
               {
                 "id": "custom.minWidth",
                 "value": 50
+              },
+              {
+                "id": "description",
+                "value": "Bits per second sent to the client, averaged over the last 2 minutes. Blank for HLS clients, because Dispatcharr doesn't track bytes for HLS output, and for the first 15-30 seconds of a new connection."
               }
             ]
           }
@@ -1067,7 +1079,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "dispatcharr_client_current_transfer_rate_bps\n* on(client_id, channel_uuid) group_left(ip_address, username)\n  dispatcharr_client_info\n* on(channel_uuid) group_left(channel_name)\n  dispatcharr_stream_metadata",
+          "expr": "rate(dispatcharr_client_bytes_sent[2m]) * 8\n* on(client_id, channel_uuid) group_left(ip_address, username)\n  dispatcharr_client_info\n* on(channel_uuid) group_left(channel_name)\n  dispatcharr_stream_metadata",
           "format": "table",
           "hide": false,
           "instant": true,
@@ -1141,7 +1153,7 @@
               "Value": "Duration",
               "Value #A": "Duration",
               "Value #B": "Sent",
-              "Value #C": "Rate",
+              "Value #C": "Bitrate (2m avg)",
               "channel_name": "Name",
               "channel_number": "Channel",
               "ip_address": "Client",
