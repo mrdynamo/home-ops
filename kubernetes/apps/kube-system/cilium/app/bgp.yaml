@@ -29,6 +29,32 @@ spec:
             operator: NotIn
             values:
               - "true"
+          # Advertised only from k8s-04 (bgp-advertisement-k8s-04)
+          - key: gateway.networking.k8s.io/gateway-name
+            operator: NotIn
+            values:
+              - external-vps
+---
+# The external-vps Gateway only serves iGPU workloads (Plex, Emby, Dispatcharr),
+# which can only run on k8s-04. Advertising its IP from k8s-04 alone gives the
+# UCG a single nexthop, so its fast path cannot move established flows to
+# another node's node-local Envoy (docs/gateway-ecmp-stream-resets.md).
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumbgpadvertisement_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumBGPAdvertisement
+metadata:
+  name: bgp-advertisement-k8s-04
+  labels:
+    advertise: bgp-k8s-04
+spec:
+  advertisements:
+    - advertisementType: Service
+      service:
+        addresses:
+          - LoadBalancerIP
+      selector:
+        matchLabels:
+          gateway.networking.k8s.io/gateway-name: external-vps
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumbgppeerconfig_v2.json
 apiVersion: cilium.io/v2
@@ -50,6 +76,30 @@ spec:
         matchLabels:
           advertise: bgp
 ---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumbgppeerconfig_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: bgp-peer-config-k8s-04
+spec:
+  timers:
+    holdTimeSeconds: 9
+    keepAliveTimeSeconds: 3
+    connectRetryTimeSeconds: 5
+  ebgpMultihop: 10
+  gracefulRestart:
+    enabled: true
+  families:
+    - afi: ipv4
+      safi: unicast
+      advertisements:
+        matchExpressions:
+          - key: advertise
+            operator: In
+            values:
+              - bgp
+              - bgp-k8s-04
+---
 # yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumbgpclusterconfig_v2.json
 apiVersion: cilium.io/v2
 kind: CiliumBGPClusterConfig
@@ -62,6 +112,11 @@ spec:
         operator: NotIn
         values:
           - ""
+      # k8s-04 has its own cluster config (bgp-cluster-config-k8s-04)
+      - key: kubernetes.io/hostname
+        operator: NotIn
+        values:
+          - k8s-04
     # matchLabels:
     #   kubernetes.io/os: linux
   bgpInstances:
@@ -73,6 +128,25 @@ spec:
           peerAddress: 192.168.30.1
           peerConfigRef:
             name: bgp-peer-config
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumbgpclusterconfig_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumBGPClusterConfig
+metadata:
+  name: bgp-cluster-config-k8s-04
+spec:
+  nodeSelector:
+    matchLabels:
+      kubernetes.io/hostname: k8s-04
+  bgpInstances:
+    - name: cilium
+      localASN: 65200
+      peers:
+        - name: unifi
+          peerASN: 65100
+          peerAddress: 192.168.30.1
+          peerConfigRef:
+            name: bgp-peer-config-k8s-04
 ---
 # yaml-language-server: $schema=https://datreeio.github.io/CRDs-catalog/cilium.io/ciliuml2announcementpolicy_v2alpha1.json
 apiVersion: cilium.io/v2alpha1
