@@ -534,7 +534,7 @@
               },
               {
                 "id": "decimals",
-                "value": 0
+                "value": 2
               },
               {
                 "id": "custom.width",
@@ -1013,6 +1013,10 @@
               {
                 "id": "unit",
                 "value": "bps"
+              },
+              {
+                "id": "decimals",
+                "value": 2
               },
               {
                 "id": "custom.minWidth",
