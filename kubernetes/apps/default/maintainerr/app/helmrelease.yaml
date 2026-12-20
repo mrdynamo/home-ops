@@ -82,9 +82,9 @@ spec:
             resources:
               requests:
                 cpu: 10m
-                memory: 1Gi
+                memory: 556Mi
               limits:
-                memory: 1Gi
+                memory: 556Mi
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
