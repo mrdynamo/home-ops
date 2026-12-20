@@ -203,7 +203,26 @@ Internal streaming clients point at the LB IP directly (`http://192.168.30.112:9
 
 ### 6.4 Rejected
 
-- **Single path / `maximum-paths 1`, or local-preference to prefer one node for the Gateway IPs.** Fixes it, but gives up having all nodes accept connections.
+- **Single path / `maximum-paths 1`, or local-preference to prefer one node for all Gateway IPs.** Fixes it, but gives up having all nodes accept connections.
+
+### 6.5 Single path for `external-vps` only (2026-12-20)
+
+The only HTTPRoutes on `external-vps` (`.204`) are Plex, Emby and Dispatcharr. All three request `gpu.intel.com/i915`, and k8s-04 is the only node with an iGPU. If k8s-04 is down, those backends are down anyway, so the §6.4 objection does not apply to this Gateway.
+
+`.204` is now advertised from k8s-04 only (`kubernetes/apps/kube-system/cilium/app/bgp.yaml`):
+
+- `bgp-advertisement` excludes Services labelled `gateway.networking.k8s.io/gateway-name=external-vps`.
+- `bgp-advertisement-k8s-04` selects that Service. Only `bgp-peer-config-k8s-04` uses it, together with the default advertisement.
+- k8s-04 is removed from `bgp-cluster-config` and has its own `bgp-cluster-config-k8s-04`.
+
+The UCG has a single nexthop (`.24`) for `.204`, so its fast path has no other node to send a flow to. Envoy on k8s-04 also forwards to a local backend pod, with no extra hop. `.201`–`.203` keep ECMP and the §6.3 workaround.
+
+If another iGPU node is added, add it to `bgp-cluster-config-k8s-04`.
+
+Verify:
+
+- On the UCG: `vtysh -c 'show ip route 192.168.30.204/32'` shows one nexthop, `192.168.30.24`; `.201`–`.203` still show three.
+- From outside the LAN, stream through the external-vps FQDN across two hh:m2:14 / hh:m7:14 marks (§8).
 
 ## 7. ynoTV findings (separate from the root cause)
 
@@ -244,6 +263,7 @@ In the pcap, RSTs from `192.168.30.201` whose source MAC is not the node holding
 - [x] Try router acceleration off (2026-11-16) — fixed the resets, but saturated the UCG CPU under a ~200 Mbps download (§6.1a). Turned back on the same evening.
 - [x] Internal stream clients on the Dispatcharr LB IP (§6.3).
 - [ ] Decide whether to build the pod-based Gateway (§6.2). Until then, the LB-IP workaround stays.
+- [ ] `external-vps` single path (§6.5): after the rollout, check the UCG route and run the §8 test through the external-vps FQDN.
 - [ ] Optional: report to Ubiquiti (§6.1) and file the two ynoTV bugs (§7).
 - [ ] Optional: verify AerioTV is also reset (stream across a mark and watch Dispatcharr for a reconnect from that client).
 - [ ] DSR MTU blackhole on split flows (§10): `pmtuDiscovery.enabled: true` and the `CiliumFIBLookupDrops` / `CiliumDSRFragNeededRepeating` alerts. After the rollout, check §10.5 and watch for a week that the FIB drops stay at zero.
