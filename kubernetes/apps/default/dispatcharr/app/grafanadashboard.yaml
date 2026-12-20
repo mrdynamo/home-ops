@@ -14,5 +14,5 @@ spec:
     - datasourceName: prometheus
       inputName: DS_PROMETHEUS
   configMapRef:
-    name: *app
+    name: dispatcharr-dashboard
     key: dashboard.json
