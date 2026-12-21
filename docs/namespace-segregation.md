@@ -1,0 +1,94 @@
+# Namespace segregation
+
+Most apps live in the `default` namespace. This plan splits them into namespaces by purpose, so that access controls, network policy and pod security can be set per group instead of per app.
+
+## Target namespaces
+
+| Namespace    | Purpose                                                            | Exposure                        | Restrictions                                         |
+|--------------|--------------------------------------------------------------------|---------------------------------|------------------------------------------------------|
+| `downloads`  | Media acquisition: indexers, *arr apps, download clients, helpers  | Internal gateway, except Shelfmark | Container hardening baseline                       |
+| `media`      | Media servers and the tools that manage or report on them          | External where users need it    | Container hardening baseline                         |
+| `selfhosted` | Important or private apps: documents, finance, personal history    | Internal gateway only           | Baseline, plus default-deny network policy and PSA (see below) |
+| `default`    | Generic apps that are neither media nor private                    | Either                          | Container hardening baseline                         |
+
+## Proposed app placement
+
+Judgment calls are marked with a question mark. Apps listed as tools live inside another app's directory today and move with it.
+
+**downloads**
+- flaresolverr, shelfmark (moved first, see [Status](#status))
+- prowlarr, sonarr, radarr, bazarr, sabnzbd, recyclarr, chaptarr
+- seerr? (a user-facing request front end, but it only drives sonarr and radarr)
+
+**media**
+- plex (with its tools, including nexroll), emby
+- tautulli, tracearr, maintainerr, kometa, wizarr
+- calibre, calibre-web-automated (with goodreads-cookie-refresher)
+- dispatcharr (with enhanced-channel-manager, teamarr and its other tools)
+
+**selfhosted**
+- invoiceninja (finance), paperless with paperless-gpt, tika and gotenberg (documents)
+- atuin (shell history), syncthing (files), open-webui (AI conversations)
+- karakeep (bookmarks), lubelogger (vehicle records), your-spotify (listening history)
+- twitchpoints? (stores account session cookies)
+- mealie? (household data, currently on the external gateway)
+
+**default**
+- homepage, stirling-pdf, krr, truenas-cert
+- minecraft? (Agones is configured to watch `default` and `shulker-system`, so a move needs that list updated)
+
+## Container hardening baseline (all namespaces)
+
+Apply wherever the image allows it, and record the reason in a comment where it doesn't.
+
+- `runAsNonRoot: true` with an explicit `runAsUser`/`runAsGroup`/`fsGroup`
+- `readOnlyRootFilesystem: true`, with an `emptyDir` for each path the app writes to
+- `allowPrivilegeEscalation: false` and `capabilities.drop: ["ALL"]`, adding back only what the app needs
+- `seccompProfile: RuntimeDefault`
+- `automountServiceAccountToken: false` unless the app calls the Kubernetes API
+- Memory request equal to the limit at the smallest size that works, CPU request only
+
+Finding the write paths: start the app with a writable root, use it, and run `find / -xdev -newer /proc/1 -type f 2>/dev/null` in the container. Apps that patch their own binaries need an init container that copies the binary to a writable volume. FlareSolverr does this for `chromedriver`.
+
+## selfhosted restrictions
+
+These are proposals, not yet applied.
+
+- **Pod Security Admission:** label the namespace `enforce: baseline` and `warn`/`audit: restricted`. `restricted` rejects inline `nfs` volumes, so enforcing it needs NFS mounted through a PersistentVolume and PVC instead.
+- **Network policy:** a default-deny `CiliumNetworkPolicy` for ingress, then explicit allows from the internal gateway, from the same namespace and from Prometheus. Restrict egress per app once kguardian has a traffic baseline. Pod traffic leaves the node masqueraded as the node IP, so UniFi firewall rules can't tell namespaces apart. This has to be enforced in Cilium.
+- **Exposure:** routes on the `internal` gateway only. karakeep, mealie and your-spotify use the `external` gateway today, so decide per app before moving them.
+- **Secrets:** the `onepassword` ClusterSecretStore serves every namespace. Consider a separate vault and a SecretStore that only `selfhosted` can use.
+
+## Moving an app: checklist
+
+Move apps that call each other in the same change, so short service names keep working.
+
+1. `git mv kubernetes/apps/default/<app> kubernetes/apps/<ns>/<app>`, then update its `ks.yaml`: `metadata.namespace`, `path`, and any `dependsOn` entries. A dependency that stays behind needs an explicit `namespace: default`, because `*namespace` now points at the new namespace.
+2. Move the `ks.yaml` entry from `kubernetes/apps/default/kustomization.yaml` to the new namespace's `kustomization.yaml`. A new namespace also needs `namespace.yaml` and the `alerts` and `common` components. `common` creates the `cluster-secrets` Secret that `substituteFrom` reads.
+3. **Data:** Flux prunes the old Kustomization, so the old PVC is deleted at merge. The new PVC restores from VolSync, but Kopia snapshots are stored as `<app>@<old-namespace>`. Add a one-time patch in the app's `kustomization.yaml`:
+
+   ```yaml
+   patches:
+     - target:
+         kind: ReplicationDestination
+       patch: |-
+         - op: add
+           path: /spec/kopia/sourceIdentity/sourceNamespace
+           value: default
+   ```
+
+   VolSync builds the identity from `sourceName` and `sourceNamespace` only, so the patch still works after the old ReplicationSource is gone. Take a manual snapshot just before merging, and a tar of the data as a fallback. After the first backup in the new namespace succeeds, remove the patch. Otherwise a later restore would read the stale snapshots.
+4. **Manual snapshots pause the schedule:** `just kube snapshot <ns> <app>` sets `spec.trigger.manual`, and VolSync then skips the cron schedule (`WaitingForManual`) until Flux reconciles the ReplicationSource and drops the field. Reconcile the app's Kustomization afterwards and confirm the condition reads `WaitingForSchedule`.
+5. **References by full DNS name:** search for `<app>.default.svc`. Known ones outside the app's own directory are the homepage widgets, the CoreDNS rewrite for game-thumbs, and the LiteLLM MCP entry for enhanced-channel-manager. The Homepage `namespace:` field for the app needs updating too.
+6. **References stored in app databases:** the *arr apps, Prowlarr, Seerr, Tautulli, Maintainerr and Bazarr keep the addresses of other apps in their own settings, not in Git. Check each one in its UI. A short name like `sonarr` keeps working only if both apps move together.
+7. Namespaced objects that belong to the app move with it: Dragonfly NetworkPolicies, Silences, the NFS scaler HPA. The NFS scaler's `probe_success` metric isn't namespaced, so it works from any namespace.
+8. Update the VolSync table in `kubernetes/components/volsync/README.md` if the size or schedule changes.
+9. Expect one-off Flux alerts while the old Kustomization points at a path that no longer exists. They clear once it is pruned.
+
+What doesn't need changing: the `external` gateway's `https` listener accepts routes from all namespaces, and the `onepassword` ClusterSecretStore has no namespace conditions.
+
+## Status
+
+| Date       | Change                                                                                     |
+|------------|--------------------------------------------------------------------------------------------|
+| 2026-12-21 | `downloads` created. FlareSolverr added, Shelfmark moved from `default`.                    |

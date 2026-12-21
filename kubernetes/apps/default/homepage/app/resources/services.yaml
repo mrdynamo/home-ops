@@ -511,7 +511,7 @@
             href: https://shelfmark.${SECRET_DOMAIN}/
             description: E-Book downloader web interface
             icon: https://raw.githubusercontent.com/calibrain/shelfmark/refs/heads/main/src/frontend/public/logo.png
-            namespace: default
+            namespace: downloads
             app: shelfmark
 
 - Database:
