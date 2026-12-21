@@ -8,10 +8,8 @@ components:
   - ../../components/common
 resources:
   - ./atuin/ks.yaml
-  - ./bazarr/ks.yaml
   - ./calibre/ks.yaml
   - ./calibre-web-automated/ks.yaml
-  - ./chaptarr/ks.yaml
   - ./dispatcharr/ks.yaml
   - ./emby/ks.yaml
   - ./homepage/ks.yaml
@@ -26,12 +24,7 @@ resources:
   - ./open-webui/ks.yaml
   - ./paperless/ks.yaml
   - ./plex/ks.yaml
-  - ./prowlarr/ks.yaml
-  - ./radarr/ks.yaml
-  - ./recyclarr/ks.yaml
-  - ./sabnzbd/ks.yaml
   - ./seerr/ks.yaml
-  - ./sonarr/ks.yaml
   - ./stirling-pdf/ks.yaml
   - ./syncthing/ks.yaml
   - ./tautulli/ks.yaml

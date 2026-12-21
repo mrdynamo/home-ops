@@ -8,5 +8,12 @@ components:
   - ../../components/common
 resources:
   - ./namespace.yaml
+  - ./bazarr/ks.yaml
+  - ./chaptarr/ks.yaml
   - ./flaresolverr/ks.yaml
+  - ./prowlarr/ks.yaml
+  - ./radarr/ks.yaml
+  - ./recyclarr/ks.yaml
+  - ./sabnzbd/ks.yaml
   - ./shelfmark/ks.yaml
+  - ./sonarr/ks.yaml
