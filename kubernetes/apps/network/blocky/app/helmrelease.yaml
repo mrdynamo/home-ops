@@ -28,11 +28,12 @@ spec:
           maxSurge: 1
         podDisruptionBudget:
           minAvailable: 1
-        # Restarts on config changes (config.yaml, 1Password values). Named, not
-        # auto: blocky-clients is a hosts file Blocky re-reads by itself.
+        # Restarts on config changes (config.yaml, 1Password values) and Dragonfly
+        # password rotations (Blocky reads the password file only at start).
+        # Named, not auto: blocky-clients is a hosts file Blocky re-reads by itself.
         annotations:
           configmap.reloader.stakater.com/reload: blocky-config
-          secret.reloader.stakater.com/reload: blocky-secret
+          secret.reloader.stakater.com/reload: blocky-secret,blocky-dragonfly-secret
         pod:
           priorityClassName: infrastructure
           topologySpreadConstraints:
@@ -140,6 +141,18 @@ spec:
         globalMounts:
           - path: /app/config/private.yaml
             subPath: private.yaml
+            readOnly: true
+      # redis.password in config.yaml (file:). Not optional: a pod without the
+      # Secret stays in ContainerCreating, and maxUnavailable 0 keeps the old
+      # pods answering, where a missing file would stop Blocky from starting.
+      dragonfly:
+        type: secret
+        name: blocky-dragonfly-secret
+        items:
+          - key: password
+            path: password
+        globalMounts:
+          - path: /var/run/secrets/dragonfly
             readOnly: true
       # A whole-volume mount (no subPath), so the kubelet updates the hosts
       # file in place and Blocky picks it up without a restart.

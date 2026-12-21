@@ -15,10 +15,13 @@ spec:
       check_for_plugin_updates: "false"
       feedback_links_enabled: "false"
       reporting_enabled: "false"
+    # No anonymous access: dashboard buttons act through the data proxy as the
+    # signed-in user (blocky-api, httproute.yaml: turning DNS blocking off), so
+    # everyone signs in.
     auth:
       disable_login_form: "false"
     auth.anonymous:
-      enabled: "true"
+      enabled: "false"
     log:
       mode: console
     metrics:
@@ -31,6 +34,12 @@ spec:
       preinstall_auto_update: "false"
     security:
       angular_support_enabled: "true"
+      # The data proxy acts on plain GETs (blocky-api turns DNS blocking off),
+      # so the session cookie must not ride along on navigations from other
+      # sites. Links from outside the domain (e.g. chat notifications) land on
+      # the login page. A future OIDC provider must sit on the same site, or its
+      # login callback loses the cookie too.
+      cookie_samesite: strict
     server:
       enable_gzip: "true"
       root_url: https://grafana.${INTERNAL_SECRET_DOMAIN}

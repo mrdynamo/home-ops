@@ -13,4 +13,11 @@ spec:
   datasources:
     - datasourceName: prometheus
       inputName: DS_PROMETHEUS
+  envs:
+    # The "Blocking control" buttons call $blocky_url/api/blocking/... from the
+    # browser. Relative, so they stay on Grafana's origin with the login cookie;
+    # the grafana-blocky-api HTTPRoute (grafana/instance/httproute.yaml) passes
+    # them to Blocky through the blocky-api datasource's data proxy.
+    - name: VAR_BLOCKY_URL
+      value: /blocky-api
   url: https://grafana.com/api/dashboards/13768/revisions/8/download

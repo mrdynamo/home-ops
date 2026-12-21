@@ -6,10 +6,11 @@ resources:
   - ./externalsecret.yaml
   - ./helmrelease.yaml
   - ./networkpolicy.yaml
+  - ./grafanadatasource.yaml
   - ./grafanadashboard.yaml
   - ./clients-sync.yaml
 configMapGenerator:
-  # Flux substitutes ${SECRET_DOMAIN} in this one.
+  # Flux substitutes ${SECRET_DOMAIN} and ${NAMESPACE} in this one.
   - name: blocky-config
     files:
       - config.yaml=./resources/config.yaml

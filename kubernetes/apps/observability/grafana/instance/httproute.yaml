@@ -1,0 +1,48 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/gateway.networking.k8s.io/httproute_v1.json
+# Makes the upstream Blocky dashboard's "Blocking control" buttons work
+# without changing the dashboard (network/blocky/app/grafanadashboard.yaml,
+# so Renovate keeps updating it). The buttons send
+#   GET /blocky-api/api/blocking/{enable,disable}  with  X-Grafana-Action: 1
+# Grafana answers 405 to any request carrying that header that isn't a
+# POST/PUT to an allow-listed path, and Blocky's endpoints are GET only. This
+# route takes those requests before the operator's catch-all route (longer
+# prefix wins), drops the header and hands them to Grafana's data proxy for the
+# blocky-api datasource (network/blocky/app/grafanadatasource.yaml). Grafana
+# still checks the login cookie and the datasource permission.
+# Requiring the header is a CSRF guard: a cross-site page can't add it without
+# a CORS preflight, which nothing here allows. Requests without it fall through
+# to Grafana, which has no /blocky-api path (404).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: grafana-blocky-api
+spec:
+  # Same hostname and gateway as the operator's route (grafana.yaml httpRoute)
+  hostnames:
+    - "grafana.${INTERNAL_SECRET_DOMAIN}"
+  parentRefs:
+    - name: internal
+      namespace: kube-system
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /blocky-api/api/blocking
+          method: GET
+          headers:
+            - name: X-Grafana-Action
+              value: "1"
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - X-Grafana-Action
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /api/datasources/proxy/uid/blocky-api/api/blocking
+      backendRefs:
+        - name: grafana-service
+          port: 3000
