@@ -10,14 +10,17 @@ spec:
   instanceSelector:
     matchLabels:
       dashboards: grafana
+  # The operator replaces each "${inputName}" in the JSON with datasourceName,
+  # as plain text, so this also fills in the dashboard's constant inputs (spec.envs
+  # only feeds jsonnet; on a url dashboard it does nothing).
   datasources:
     - datasourceName: prometheus
       inputName: DS_PROMETHEUS
-  envs:
     # The "Blocking control" buttons call $blocky_url/api/blocking/... from the
     # browser. Relative, so they stay on Grafana's origin with the login cookie;
     # the grafana-blocky-api HTTPRoute (grafana/instance/httproute.yaml) passes
-    # them to Blocky through the blocky-api datasource's data proxy.
-    - name: VAR_BLOCKY_URL
-      value: /blocky-api
+    # them to Blocky through the blocky-api datasource's data proxy. Unset, the
+    # buttons call the input's default, http://blocky:4000.
+    - datasourceName: /blocky-api
+      inputName: VAR_BLOCKY_URL
   url: https://grafana.com/api/dashboards/13768/revisions/8/download
