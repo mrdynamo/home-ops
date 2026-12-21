@@ -116,6 +116,16 @@ spec:
         type: nfs
         server: 192.168.30.51
         path: /mnt/tank/media/books/ingest
+      # Read-only, for the "already in library" check. Shelfmark opens metadata.db with mode=ro (falling back to
+      # immutable=1) at the default CALIBRE_LIBRARY_DB_PATH, /calibre-library/metadata.db.
+      calibre-library:
+        type: nfs
+        server: 192.168.30.51
+        path: /mnt/tank/media/books
+        globalMounts:
+          - path: /calibre-library
+            subPath: Calibre Library
+            readOnly: true
       # SABnzbd mounts this share at /media and reports completed paths under it,
       # so Shelfmark must see the same path to pick up usenet downloads.
       media:
@@ -138,3 +148,6 @@ spec:
             subPath: seleniumbase-downloaded-files
           - path: /app/downloaded_files
             subPath: app-downloaded-files
+          # gunicorn puts its control socket under $HOME/.gunicorn; the image's home directory is empty.
+          - path: /home/shelfmark
+            subPath: home
