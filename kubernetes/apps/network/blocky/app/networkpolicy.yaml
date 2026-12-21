@@ -1,7 +1,9 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# Blocky answers the LAN and reaches only: CoreDNS, k8s-gateway, private DNS
-# servers (DCs, UniFi gateway), Cloudflare DoT, and HTTPS for block lists.
+# Blocky answers the LAN and reaches only: its Dragonfly, CoreDNS, k8s-gateway,
+# private DNS servers (DCs, UniFi gateway), Cloudflare DoT, and HTTPS for block lists.
+# The API/metrics port (4000) takes cluster traffic only: Prometheus, and Grafana's
+# data proxy for the dashboard's blocking buttons (grafanadatasource.yaml).
 # Client source IPs survive the LoadBalancer (DSR), so LAN ranges match here.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -33,6 +35,14 @@ spec:
             - port: "4000"
               protocol: TCP
   egress:
+    # Own Dragonfly instance (cache and blocking state sync), client port only
+    - toEndpoints:
+        - matchLabels:
+            app: blocky-dragonfly
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: kube-system

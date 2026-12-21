@@ -9,9 +9,20 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
+  # Redis for syncing blocking state and cache between the replicas. Only the
+  # instance (manual): the ksgate scheduling gates of components/dragonfly
+  # would hold new DNS pods until Dragonfly is ready, and Blocky runs fine
+  # without it (redis.required: false). No TLS: Blocky's Redis client has no
+  # TLS settings. No dependsOn dragonfly-operator either, so an operator
+  # problem can't hold back DNS config changes.
+  components:
+    - ../../../../components/dragonfly/manual
   interval: 1h
   path: ./kubernetes/apps/network/blocky/app
   postBuild:
+    substitute:
+      APP: *app
+      NAMESPACE: *namespace
     substituteFrom:
       - name: cluster-secrets
         kind: Secret

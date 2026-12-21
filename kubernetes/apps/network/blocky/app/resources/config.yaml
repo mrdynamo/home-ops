@@ -2,7 +2,7 @@
 #
 # Blocky config, public part. Blocky reads every YAML file in /app/config and
 # merges them in name order (maps merge key by key, lists are replaced):
-#   config.yaml      this file (ConfigMap blocky-config; Flux fills in SECRET_DOMAIN)
+#   config.yaml      this file (ConfigMap blocky-config; Flux fills in SECRET_DOMAIN and NAMESPACE)
 #   private.yaml     1Password Document "blocky" (Secret blocky-secret; edit: scripts/blocky-private-edit.sh):
 #                      conditional.mapping for ad., local. and the reverse zones (DCs, UniFi gateway),
 #                      clientLookup.upstream (UniFi gateway),
@@ -94,6 +94,17 @@ blocking:
 
 caching:
   prefetching: true
+
+# Per-app Dragonfly (components/dragonfly/manual in ks.yaml). Syncs the cache
+# and the blocking switch between the replicas: without it, an API call to
+# disable blocking reaches only the pod behind the Service, and answers flip
+# between pods. Not required, so DNS keeps working while Dragonfly is down.
+# Plain TCP: Blocky's Redis client has no TLS settings. The password file is
+# the blocky-dragonfly-secret mount in helmrelease.yaml.
+redis:
+  address: blocky-dragonfly.${NAMESPACE}.svc.cluster.local:6379
+  password: file:/var/run/secrets/dragonfly/password
+  required: false
 
 prometheus:
   enable: true

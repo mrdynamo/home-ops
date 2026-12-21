@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/grafana.integreatly.org/grafanadatasource_v1beta1.json
+# Not for queries: a handle on Blocky's REST API through Grafana's data proxy,
+# used by the dashboard's "Blocking control" buttons via the grafana-blocky-api
+# HTTPRoute (observability/grafana/instance/httproute.yaml). Calls need a
+# Grafana login and reach Blocky's cluster-only port. Prometheus type because
+# its proxy passes GETs on any path (POST/PUT/DELETE are refused), and Blocky's
+# blocking endpoints are GETs. Its health check fails: Blocky is no Prometheus
+# server.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata:
+  name: blocky-api
+spec:
+  allowCrossNamespaceImport: true
+  # Fixed: the HTTPRoute's rewrite names it
+  uid: blocky-api
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  datasource:
+    type: prometheus
+    name: blocky-api
+    access: proxy
+    url: http://blocky-metrics.${NAMESPACE}.svc.cluster.local:4000
