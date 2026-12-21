@@ -453,59 +453,59 @@
             href: https://sabnzbd.${INTERNAL_SECRET_DOMAIN}/
             description: NZB download client
             icon: sabnzbd.svg
-            namespace: default
+            namespace: downloads
             app: sabnzbd
             widget:
                 type: sabnzbd
-                url: http://sabnzbd.default.svc.cluster.local:80
+                url: http://sabnzbd.downloads.svc.cluster.local:80
                 key: {{HOMEPAGE_VAR_SABNZBD_API_KEY}}
         - Prowlarr:
             href: https://prowlarr.${INTERNAL_SECRET_DOMAIN}/
             description: Indexer management
             icon: prowlarr.svg
-            namespace: default
+            namespace: downloads
             app: prowlarr
             widget:
                 type: prowlarr
-                url: http://prowlarr.default.svc.cluster.local:80
+                url: http://prowlarr.downloads.svc.cluster.local:80
                 key: {{HOMEPAGE_VAR_PROWLARR_API_KEY}}
         - Sonarr:
             href: https://sonarr.${INTERNAL_SECRET_DOMAIN}/
             description: TV Show management
             icon: sonarr.svg
-            namespace: default
+            namespace: downloads
             app: sonarr
             widget:
                 type: sonarr
-                url: http://sonarr.default.svc.cluster.local:80
+                url: http://sonarr.downloads.svc.cluster.local:80
                 key: {{HOMEPAGE_VAR_SONARR_API_KEY}}
                 enableQueue: true
         - Radarr:
             href: https://radarr.${INTERNAL_SECRET_DOMAIN}/
             description: Movie management
             icon: radarr.svg
-            namespace: default
+            namespace: downloads
             app: radarr
             widget:
                 type: radarr
-                url: http://radarr.default.svc.cluster.local:80
+                url: http://radarr.downloads.svc.cluster.local:80
                 key: {{HOMEPAGE_VAR_RADARR_API_KEY}}
                 enableQueue: true
         - Bazarr:
             href: https://bazarr.${INTERNAL_SECRET_DOMAIN}/
             description: Subtitle management
             icon: bazarr.svg
-            namespace: default
+            namespace: downloads
             app: bazarr
             widget:
                 type: bazarr
-                url: http://bazarr.default.svc.cluster.local:80
+                url: http://bazarr.downloads.svc.cluster.local:80
                 key: {{HOMEPAGE_VAR_BAZARR_API_KEY}}
         - Chaptarr:
             href: https://chaptarr.${INTERNAL_SECRET_DOMAIN}/
             description: E-book/audiobook downloader
             icon: chaptarr.svg
-            namespace: default
+            namespace: downloads
             app: chaptarr
         - Shelfmark:
             href: https://shelfmark.${SECRET_DOMAIN}/

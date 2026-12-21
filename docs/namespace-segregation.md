@@ -16,13 +16,12 @@ Most apps live in the `default` namespace. This plan splits them into namespaces
 Judgment calls are marked with a question mark. Apps listed as tools live inside another app's directory today and move with it.
 
 **downloads**
-- flaresolverr, shelfmark (moved first, see [Status](#status))
-- prowlarr, sonarr, radarr, bazarr, sabnzbd, recyclarr, chaptarr
-- seerr? (a user-facing request front end, but it only drives sonarr and radarr)
+- flaresolverr, shelfmark, prowlarr, sonarr, radarr, bazarr, sabnzbd, recyclarr, chaptarr (moved, see [Status](#status))
 
 **media**
 - plex (with its tools, including nexroll), emby
 - tautulli, tracearr, maintainerr, kometa, wizarr
+- seerr (user-facing on the external gateway; it drives sonarr and radarr like maintainerr and kometa do)
 - calibre, calibre-web-automated (with goodreads-cookie-refresher)
 - dispatcharr (with enhanced-channel-manager, teamarr and its other tools)
 
@@ -47,6 +46,7 @@ Apply wherever the image allows it, and record the reason in a comment where it 
 - `seccompProfile: RuntimeDefault`
 - `automountServiceAccountToken: false` unless the app calls the Kubernetes API
 - Memory request equal to the limit at the smallest size that works, CPU request only
+- Data the app can fetch again (poster and artwork caches) goes on NFS, not on the VolSync PVC. Sonarr and Radarr keep `MediaCover` in the `tank/media/metadata` export, under `<app>/MediaCover`. Their in-app backups go to an `emptyDir`: VolSync already snapshots the same database, and the zips hold API keys and download client credentials
 
 Finding the write paths: start the app with a writable root, use it, and run `find / -xdev -newer /proc/1 -type f 2>/dev/null` in the container. Apps that patch their own binaries need an init container that copies the binary to a writable volume. FlareSolverr does this for `chromedriver`.
 
@@ -77,12 +77,12 @@ Move apps that call each other in the same change, so short service names keep w
            value: default
    ```
 
-   VolSync builds the identity from `sourceName` and `sourceNamespace` only, so the patch still works after the old ReplicationSource is gone. Take a manual snapshot just before merging, and a tar of the data as a fallback. After the first backup in the new namespace succeeds, remove the patch. Otherwise a later restore would read the stale snapshots.
+   VolSync builds the identity from `sourceName` and `sourceNamespace` only, so the patch still works after the old ReplicationSource is gone. Take a manual snapshot just before merging. As a fallback, set the old PV's `persistentVolumeReclaimPolicy` to `Retain`, so the Longhorn volume survives the prune without writing the app's secrets to a tar file. Delete it once the move is verified. Delete any helper pod that mounts the old PVC before merging, or the PVC can't be pruned. After the first backup in the new namespace succeeds, remove the patch. Otherwise a later restore would read the stale snapshots.
 4. **Manual snapshots pause the schedule:** `just kube snapshot <ns> <app>` sets `spec.trigger.manual`, and VolSync then skips the cron schedule (`WaitingForManual`) until Flux reconciles the ReplicationSource and drops the field. Reconcile the app's Kustomization afterwards and confirm the condition reads `WaitingForSchedule`.
-5. **References by full DNS name:** search for `<app>.default.svc`. Known ones outside the app's own directory are the homepage widgets, the CoreDNS rewrite for game-thumbs, and the LiteLLM MCP entry for enhanced-channel-manager. The Homepage `namespace:` field for the app needs updating too.
-6. **References stored in app databases:** the *arr apps, Prowlarr, Seerr, Tautulli, Maintainerr and Bazarr keep the addresses of other apps in their own settings, not in Git. Check each one in its UI. A short name like `sonarr` keeps working only if both apps move together.
+5. **References by full DNS name:** app-to-app references always use `<app>.<namespace>.svc.cluster.local`, in Git and in app settings, even inside one namespace. Search for `<app>.default.svc`. Known ones outside the app's own directory are the homepage widgets, the CoreDNS rewrite for game-thumbs, and the LiteLLM MCP entry for enhanced-channel-manager. The Homepage `namespace:` field for the app needs updating too.
+6. **References stored in app databases:** the *arr apps, Prowlarr, Seerr, Tautulli, Maintainerr and Bazarr keep the addresses of other apps in their own settings, not in Git. Read them from each app's API before the move (Sonarr and Radarr: `/api/v3/downloadclient` and `/api/v3/indexer`; Prowlarr: `/api/v1/applications` and `/api/v1/downloadclient`), and update each one in its UI afterwards. Changing a Prowlarr app's URLs and running **Sync App Indexers** rewrites the Prowlarr-managed indexers in Sonarr and Radarr.
 7. Namespaced objects that belong to the app move with it: Dragonfly NetworkPolicies, Silences, the NFS scaler HPA. The NFS scaler's `probe_success` metric isn't namespaced, so it works from any namespace.
-8. Update the VolSync table in `kubernetes/components/volsync/README.md` if the size or schedule changes.
+8. **Sizing:** a move recreates the PVC, so it's the time to shrink it. Size from the 7-day peaks of both `kubelet_volume_stats_used_bytes` and `longhorn_volume_actual_size_bytes`. On small volumes the binding alert is `LonghornVolumeActualSpaceUsedWarning` (on-disk size above 90% of capacity), not `KubePersistentVolumeFillingUp`: the on-disk size adds ext4 metadata (about 50 MiB per GiB) and data the filesystem freed but Longhorn keeps until the 6-hourly trim. A daily SQLite cleanup can add up to twice the database size for a few hours. Keep the estimated on-disk peak under about 70% of the new size. The restored data must fit too, so move or delete anything that leaves the PVC before the last snapshot. Update the VolSync table in `kubernetes/components/volsync/README.md` with the new size.
 9. Expect one-off Flux alerts while the old Kustomization points at a path that no longer exists. They clear once it is pruned.
 
 What doesn't need changing: the `external` gateway's `https` listener accepts routes from all namespaces, and the `onepassword` ClusterSecretStore has no namespace conditions.
@@ -92,3 +92,4 @@ What doesn't need changing: the `external` gateway's `https` listener accepts ro
 | Date       | Change                                                                                     |
 |------------|--------------------------------------------------------------------------------------------|
 | 2026-12-21 | `downloads` created. FlareSolverr added, Shelfmark moved from `default`.                    |
+| 2026-12-21 | Prowlarr, Sonarr, Radarr, Bazarr, SABnzbd, Recyclarr and Chaptarr moved from `default`, with smaller PVCs. Sonarr and Radarr posters moved to NFS. |
