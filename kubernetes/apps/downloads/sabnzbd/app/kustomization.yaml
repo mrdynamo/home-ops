@@ -5,15 +5,6 @@ kind: Kustomization
 resources:
   - ./externalsecret.yaml
   - ./helmrelease.yaml
-# One-time: the kopia snapshots were written as sabnzbd@default, so the restore in the new namespace has to read
-# that identity. Remove this patch once the first backup from the downloads namespace has completed.
-patches:
-  - target:
-      kind: ReplicationDestination
-    patch: |-
-      - op: add
-        path: /spec/kopia/sourceIdentity/sourceNamespace
-        value: default
 generatorOptions:
   disableNameSuffixHash: true
   annotations:
