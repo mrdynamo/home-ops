@@ -34,7 +34,7 @@
 | radarr                     | 6 Gi  | Wednesday @ 08:00            | `0 8 * * 3`   | `0 13 * * 3`     | `0 14 * * 3`     |
 | sabnzbd                    | 1 Gi  | Tuesday @ 06:00              | `0 6 * * 2`   | `0 11 * * 2`     | `0 12 * * 2`     |
 | seerr                      | 1 Gi  | Tuesday @ 04:00              | `0 4 * * 2`   | `0 9 * * 2`      | `0 10 * * 2`     |
-| shelfmark                  | 1 Gi  | Tuesday @ 09:00              | `0 9 * * 2`   | `0 14 * * 2`     | `0 15 * * 2`     |
+| shelfmark                  | 512Mi | Tuesday @ 09:00              | `0 9 * * 2`   | `0 14 * * 2`     | `0 15 * * 2`     |
 | sonarr                     | 4 Gi  | Wednesday @ 04:00            | `0 4 * * 3`   | `0 9 * * 3`      | `0 10 * * 3`     |
 | stirling-pdf               | 1 Gi  | Tuesday @ 09:00              | `0 9 * * 2`   | `0 14 * * 2`     | `0 15 * * 2`     |
 | streamflow                 | 1 Gi  | Tuesday @ 10:00              | `0 10 * * 2`  | `0 15 * * 2`     | `0 16 * * 2`     |

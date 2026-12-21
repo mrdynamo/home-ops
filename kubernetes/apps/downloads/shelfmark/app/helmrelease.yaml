@@ -45,6 +45,19 @@ spec:
               TZ: America/Chicago
               INGEST_DIR: /cwa-book-ingest/{User}
               HIDE_LOCAL_AUTH: true
+              COVERS_CACHE_MAX_SIZE_MB: "500"
+              # Anna's Archive shut down on 2026-12-16 (calibrain/shelfmark#1881), which was the only direct-download
+              # search source. OceanofPDF is the only other provider in v1.8.0 that searches on its own; Welib and
+              # Z-Library stay download-only until upstream ships the promised Welib parser.
+              OCEANOFPDF_MIRROR_URLS: https://oceanofpdf.com
+              # OrderableListField parses its env value as JSON, not CSV.
+              SOURCE_PRIORITY: '[{"id": "oceanofpdf", "enabled": true}, {"id": "welib", "enabled": true}, {"id": "zlib", "enabled": true}]'
+              # The built-in bypasser cannot pass OceanofPDF's Cloudflare Turnstile, so use FlareSolverr. The solve
+              # takes ~75-80 s, so the default 60000 ms always times out.
+              USING_EXTERNAL_BYPASSER: true
+              EXT_BYPASSER_URL: http://flaresolverr:8191
+              EXT_BYPASSER_PATH: /v1
+              EXT_BYPASSER_TIMEOUT: "120000"
             probes:
               liveness: &probes
                 enabled: true
@@ -75,6 +88,7 @@ spec:
               limits:
                 memory: 907Mi
     defaultPodOptions:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
