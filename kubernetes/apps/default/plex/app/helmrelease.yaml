@@ -25,7 +25,7 @@ spec:
           reloader.stakater.com/auto: "true"
         containers:
           app:
-            image:
+            image: &image
               repository: ghcr.io/home-operations/plex
               tag: 1.43.6.11212@sha256:afd4533e19711e14c95f2f39d2fefe73076e4959a130f8bde8bbb048e2ad2821
             env:
@@ -64,6 +64,31 @@ spec:
                 memory: 1624Mi
                 gpu.intel.com/i915: 1 # Request portion of share iGPU
                 # nvidia.com/gpu.shared: 1 # Request portion of shared GPU
+        # Trial: artwork lives on NFS (tank/media/metadata/plex). Runs once, while the old pod is gone (Recreate),
+        # copying what changed since the bulk copy; the marker stops it from running again. The PVC copy stays as
+        # the fallback until the trial ends.
+        initContainers:
+          artwork-sync:
+            image: *image
+            command: ["/bin/sh", "-c"]
+            args:
+              - |
+                set -eu
+                src="/config/Library/Application Support/Plex Media Server"
+                if [ -f /artwork/.synced ]; then echo "artwork already on NFS since $(cat /artwork/.synced)"; exit 0; fi
+                for d in Metadata Media; do echo "syncing $d"; cp -Ru --preserve=timestamps "$src/$d" /artwork/; done
+                date -u +%FT%TZ > /artwork/.synced
+                echo "artwork synced"
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                memory: 256Mi
     defaultPodOptions:
       priorityClassName: home-prod
       # resourceClaims:
@@ -125,6 +150,22 @@ spec:
     persistence:
       config:
         existingClaim: "{{ .Release.Name }}"
+      # Artwork, preview thumbnails and chapter images are regenerable, so they live on the NAS instead of the
+      # backed-up PVC. The databases stay on the PVC.
+      artwork:
+        type: nfs
+        server: 192.168.30.51
+        path: /mnt/tank/media/metadata
+        advancedMounts:
+          plex:
+            app:
+              - path: /config/Library/Application Support/Plex Media Server/Metadata
+                subPath: plex/Metadata
+              - path: /config/Library/Application Support/Plex Media Server/Media
+                subPath: plex/Media
+            artwork-sync:
+              - path: /artwork
+                subPath: plex
       media:
         type: nfs
         server: 192.168.30.51

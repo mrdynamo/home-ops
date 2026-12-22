@@ -25,7 +25,7 @@ spec:
           reloader.stakater.com/auto: "true"
         containers:
           app:
-            image:
+            image: &image
               repository: ghcr.io/home-operations/emby
               tag: 4.10.3.0@sha256:495b218cd125a5503af8754069b55d56df6474ba7749dc5980f2beeb512ffde5
             env:
@@ -61,6 +61,30 @@ spec:
                 memory: 1129Mi
                 gpu.intel.com/i915: 1 # Request portion of shared iGPU
                 # nvidia.com/gpu.shared: 1 # Request portion of shared GPU
+        # Trial: artwork lives on NFS (tank/media/metadata/emby). Runs once, while the old pod is gone (Recreate),
+        # copying what changed since the bulk copy; the marker stops it from running again. The PVC copy stays as
+        # the fallback until the trial ends.
+        initContainers:
+          artwork-sync:
+            image: *image
+            command: ["/bin/sh", "-c"]
+            args:
+              - |
+                set -eu
+                if [ -f /artwork/.synced ]; then echo "artwork already on NFS since $(cat /artwork/.synced)"; exit 0; fi
+                echo "syncing metadata"; cp -Ru --preserve=timestamps /config/metadata /artwork/
+                date -u +%FT%TZ > /artwork/.synced
+                echo "artwork synced"
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                memory: 256Mi
     defaultPodOptions:
       priorityClassName: home-prod
       # runtimeClassName: nvidia
@@ -102,6 +126,19 @@ spec:
     persistence:
       config:
         existingClaim: "{{ .Release.Name }}"
+      # Artwork is regenerable, so it lives on the NAS instead of the backed-up PVC. The databases stay on the PVC.
+      artwork:
+        type: nfs
+        server: 192.168.30.51
+        path: /mnt/tank/media/metadata
+        advancedMounts:
+          emby:
+            app:
+              - path: /config/metadata
+                subPath: emby/metadata
+            artwork-sync:
+              - path: /artwork
+                subPath: emby
       media:
         type: nfs
         server: 192.168.30.51
