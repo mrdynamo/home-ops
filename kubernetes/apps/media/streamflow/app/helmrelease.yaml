@@ -27,7 +27,7 @@ spec:
           app:
             image:
               repository: ghcr.io/krinkuto11/streamflow
-              tag: 2.10.0@sha256:60cdf2e800188ff0fd4f8d2c9ffd67325e029fe9427d7867a708e80705faeba2
+              tag: 2.11.0@sha256:75d6cb4f8546fc63de52d8113015c0dd16f8294b9b56d51d64bacd7b8d602a9e
             env:
               TZ: America/Chicago
               API_PORT: &port 5000
