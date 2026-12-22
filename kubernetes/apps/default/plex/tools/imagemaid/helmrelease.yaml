@@ -89,14 +89,3 @@ spec:
         type: emptyDir
       plex-config:
         existingClaim: plex
-      # Plex keeps Metadata and Media on NFS, so ImageMaid has to clean the same folders Plex uses, not the copy
-      # the NFS mounts hide on the PVC
-      artwork:
-        type: nfs
-        server: 192.168.30.51
-        path: /mnt/tank/media/metadata
-        globalMounts:
-          - path: /plex-config/Library/Application Support/Plex Media Server/Metadata
-            subPath: plex/Metadata
-          - path: /plex-config/Library/Application Support/Plex Media Server/Media
-            subPath: plex/Media
