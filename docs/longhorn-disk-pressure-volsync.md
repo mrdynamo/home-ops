@@ -1,6 +1,6 @@
 ---
 title: Longhorn Disk Pressure and VolSync Leftover PVCs
-description: Why k8s-05 hit DiskPressure on 2026-11-20, where worker disk space goes, why VolSync leaves Longhorn PVCs behind, and the steps to reclaim space and stop it from happening again.
+description: Why k8s-05 hit DiskPressure on 2026-11-20 and why container images locked Longhorn out on 2026-12-22, where worker disk space goes, why VolSync leaves Longhorn PVCs behind, and the steps to reclaim space and stop it from happening again.
 ---
 
 # Longhorn Disk Pressure and VolSync Leftover PVCs
@@ -17,9 +17,12 @@ description: Why k8s-05 hit DiskPressure on 2026-11-20, where worker disk space 
 >
 > **Result** (§4a): k8s-05 `/var` free went from 99 to 156 GB and k8s-06 from 107 to 149 GB. Longhorn's provisioning limits are 482 / 280 / 280 GB with 16 / 54 / 59% used, the bootstrap worst case is 82% (was 87%), and 49 volumes are healthy.
 >
+> **Update (2026-12-22):** the Longhorn disks on k8s-05 and k8s-06 went `Schedulable=False` (`DiskPressure`) again, this time because of container images, not replicas. Kubelet image GC used the default trigger (85% used) and never ran below Longhorn's 80% floor, so images grew to ~180 GB per worker. Kubelet image GC now runs from 70% down to 60% used, with a 14-day age limit. Both disks recovered within one GC cycle (§5 step 7).
+>
 > **Outstanding:**
 >
 > 1. Optional tidy-ups:
+>    - After 2027-01-05, re-measure image and non-Longhorn usage (§5 step 7), then check that the 100 GiB Storage Reserved still fits (§5 step 6).
 >    - Remove the commented-out `afterSnapshot` finalizer hack from `kubernetes/components/volsync/replicationsource.yaml` (§3).
 >    - Decide on the three Kopia test snapshots (§6b).
 >    - Check the fill ratio occasionally (54%; act near 60%, §5 step 6).
@@ -57,7 +60,7 @@ This section records the state that was investigated. For the current numbers, s
 | …of which `volsync-*-dst-dest` | 42 GB (85 GB cluster-wide, both replicas) | No (see §3) |
 | VolSync restore caches `volsync-dst-*-dst-cache` (openebs-hostpath) | 18.5 GB (20.8 GB cluster-wide: k8s-04 0.6, k8s-06 1.7) | No; only a restore uses them |
 | VolSync backup caches `volsync-src-*-cache` (openebs-hostpath) | 13.5 GB | **Yes**; every backup uses them |
-| containerd images | ~45 GB (apparent size) | kubelet image GC manages these |
+| containerd images | ~45 GB (apparent size) | kubelet image GC manages these, but the default policy didn't keep them below Longhorn's floor. By 2026-12-22 they had grown to ~180 GB (§5 step 7) |
 
 Checked and found clean:
 
@@ -489,6 +492,8 @@ Edit [kubernetes/apps/storage/longhorn/app/helmrelease.yaml](../kubernetes/apps/
 
 **The real cost:** Longhorn can fill a disk to 80% used instead of 95%. Usage between 85% and 95% already triggers kubelet evictions, so only the 80–85% band is lost: about 17 GB per 341 GB node. `"17"` keeps more of that band with a smaller margin; `"20"` leaves room for a large replica (Prometheus is 21 GB) landing at the edge.
 
+**The kubelet has to collect images below this line.** With the kubelet's default image GC (from 85% used, down to 80%), images could fill the disk into the 80–85% band and stay there. Longhorn then refuses new replicas, and the kubelet sees no reason to free anything. That is what happened on 2026-12-22, so image GC now starts at 70% (step 7).
+
 **Caveat:** `replica-soft-anti-affinity` is `false` and there are only three storage nodes. While a node is below 20% free, 3-replica volumes (`longhorn` class) can't rebuild a replica there, and new 3-replica volumes run degraded. 2-replica volumes, including the VolSync temp `-src` clones, still schedule on the other two nodes. That is the intended trade (a degraded volume instead of evictions), but it's why steps 1 and 2 come first. After the 2026-11-20 rollout (21:24 UTC), free space was k8s-04 76%, k8s-05 29%, k8s-06 32%; after steps 1–6 (23:01 UTC) it is 73% / 45% / 43%.
 
 Commit and push, let Flux reconcile, then verify:
@@ -719,7 +724,64 @@ The HelmRelease also sets `storageReservedPercentageForDefaultDisk` from 15 to 3
 
 No data moves, and nothing is restarted. Only future scheduling decisions change.
 
-**Keep an eye on the fill ratio.** It's the "Longhorn data, all replicas" ÷ "Longhorn provisioned" rows in the §4a snapshot (53% today). If it climbs toward 60%, lower over-provisioning or grow the disks. Re-measure non-Longhorn usage (`/var` used − Longhorn actual) if you add large images or CI workloads.
+**Keep an eye on the fill ratio.** It's the "Longhorn data, all replicas" ÷ "Longhorn provisioned" rows in the §4a snapshot (53% today). If it climbs toward 60%, lower over-provisioning or grow the disks. Re-measure non-Longhorn usage (`/var` used − Longhorn actual) if you add large images or CI workloads. Since step 7, image GC caps images at roughly 70% of the disk minus everything else, so image growth no longer goes unbounded. On 2026-12-22, before GC, non-Longhorn usage had reached ~200 GB per worker, about twice the 100 GiB reserved here.
+
+### Step 7: Collect container images before Longhorn's floor (done 2026-12-22)
+
+#### What happened
+
+On 2026-12-22, the Longhorn disks on k8s-05 and then k8s-06 showed `Schedulable=False`, reason `DiskPressure`:
+
+```text
+Actual space usage condition failed: CurrentAvailable = 65326284800 (StorageAvailable - Required) is less than or equal to MinimalAvailable = 68223936102 (20% of Storage Max).
+```
+
+The nodes themselves were healthy, and no kubelet eviction had happened yet. Usage on k8s-05 (341 GB, 81% used, 65 GB free):
+
+| Item | Size |
+|---|---|
+| Image layers (containerd overlayfs snapshotter, kubelet `imageFs`) | 133 GB |
+| Compressed image blobs (`/var/lib/containerd/io.containerd.content.v1.content`) | 49 GB |
+| Longhorn replicas (actual) | ~73 GB |
+| Everything else (pods, logs, snapshot overhead) | ~20 GB |
+
+k8s-06 was in the same state (80% used, images 122 GB). It went below the floor a few minutes after k8s-05.
+
+**Cause:** the kubelet ran with the default image GC policy: `imageGCHighThresholdPercent: 85`, `imageGCLowThresholdPercent: 80` and `imageMaximumGCAge: 0s` (no age limit). Longhorn's floor is 80% used (step 3), so GC never started before Longhorn locked the disk. Meanwhile, frequent image updates kept adding versions. On k8s-04, 234 of the 314 images were unused (73 of 85 GB compressed). The biggest sources were Renovate (`ghcr.io/renovatebot/renovate`, 69 old versions, 29 GB, because each CronJob run pulls the latest self-update) and ECM (8 versions, 14 GB).
+
+#### Change
+
+[talos/all/02-machine-kubelet.yaml.tpl](../talos/all/02-machine-kubelet.yaml.tpl), on every node, applied without a reboot (`just talos apply-node <node> --mode no-reboot`, which restarts the kubelet):
+
+```yaml
+extraConfig:
+  imageGCHighThresholdPercent: 70
+  imageGCLowThresholdPercent: 60
+  imageMaximumGCAge: 336h
+```
+
+- GC starts 10 points below Longhorn's floor and frees down to 60% used. Only images that no container uses are removed.
+- `imageMaximumGCAge` also removes images unused for 14 days, whatever the disk level. The kubelet only applies this limit after it has itself been running for 14 days (`freeOldImages` waits `MaxAge` after GC starts). So every kubelet restart (a Talos upgrade, a kubelet upgrade or a config apply) starts the clock again. If restarts come more often than every 14 days, only the 70% threshold applies.
+
+#### Result (one GC cycle, ~10 minutes)
+
+| Node | Before | After | Longhorn free / floor |
+|---|---|---|---|
+| k8s-04 (510 GB) | 68% used, images 203 GB | unchanged: below the 70% trigger; the age limit applies from ~2027-01-05 | 162 / 102 GB, `True` |
+| k8s-05 (341 GB) | 81% used, images 133 GB | 38% used, images 26 GB | 213 / 68 GB, `True` |
+| k8s-06 (341 GB) | 80% used, images 122 GB | 57% used, images 63 GB | 147 / 68 GB, `True` |
+
+#### Checking it
+
+```bash
+# GC policy the kubelet is running with (expect 70 / 60 / "336h0m0s")
+kubectl get --raw /api/v1/nodes/k8s-05/proxy/configz | jq -c '.kubeletconfig | [.imageGCHighThresholdPercent, .imageGCLowThresholdPercent, .imageMaximumGCAge]'
+# Disk use and image size per worker
+for n in k8s-04 k8s-05 k8s-06; do kubectl get --raw /api/v1/nodes/$n/proxy/stats/summary | jq -r --arg n $n '"\($n): used \(.node.fs.usedBytes*100/.node.fs.capacityBytes|round)% images \(.node.runtime.imageFs.usedBytes/1e9|round)G"'; done
+# Images on a node (SIZE is the compressed size); compare the digests with the running pods' imageID
+talosctl -n 192.168.30.24 image list
+kubectl get pods -A --field-selector spec.nodeName=k8s-04 -o json | jq -r '.items[].status | (.containerStatuses // []) + (.initContainerStatuses // []) | .[].imageID | sub(".*@";"")' | sort -u
+```
 
 ## 6. Restoring an app from backup (after step 2)
 
@@ -991,6 +1053,7 @@ A Longhorn release that keeps CSI snapshots alive after their source volume is d
 - VolSync operator (perfectra1n fork v0.17.11, chart 0.18.5): [kubernetes/apps/storage/volsync/app/helmrelease.yaml](../kubernetes/apps/storage/volsync/app/helmrelease.yaml)
 - Longhorn v1.13.0: [kubernetes/apps/storage/longhorn/app/helmrelease.yaml](../kubernetes/apps/storage/longhorn/app/helmrelease.yaml)
 - Talos EPHEMERAL volume: [talos/all/05-ephemeral-volume.yaml](../talos/all/05-ephemeral-volume.yaml)
+- Kubelet image GC (§5 step 7): [talos/all/02-machine-kubelet.yaml.tpl](../talos/all/02-machine-kubelet.yaml.tpl)
 - Restore-leftover cleanup (§6a): [kubernetes/apps/storage/volsync-restore-cleanup/](../kubernetes/apps/storage/volsync-restore-cleanup/), script [resources/cleanup.sh](../kubernetes/apps/storage/volsync-restore-cleanup/resources/cleanup.sh), recipe `volsync-cleanup` in [kubernetes/mod.just](../kubernetes/mod.just)
 
 ## 10. Log
@@ -1023,3 +1086,6 @@ A Longhorn release that keeps CSI snapshots alive after their source volume is d
 | 2026-11-20 23:15 | Upstream research on space-aware replica balancing added to §5 step 3b and §8 (longhorn#10512 shipped for new replicas only; #2977, #11135 open). Doc brought up to date: completed steps marked, figures refreshed, status and outstanding items consolidated at the top. The karakeep `node-fetch` change was the owner restarting the Deployment so meilisearch could schedule. The 42 stale `cilium-operator` pods have been cleared |
 | 2026-12-15 22:30 | Scheduled dry run: `SUMMARY checked=43 clean=2 skipped=0 orphans-reported=0 nothing-to-clean=41 failed=0`. The 2 are restore leftovers that passed every guard: `default/goodreads-cookie-refresher-dst` and `security/crowdsec-web-ui-dst` |
 | 2026-12-15 | `DRY_RUN: "false"` in `cronjob.yaml`: the CronJob now deletes for real |
+| 2026-12-22 | Longhorn disks on k8s-05, then k8s-06, `Schedulable=False` (`DiskPressure`): 65 GB free against the 68 GB floor. Cause: ~180 GB of container images per worker, because kubelet image GC (default 85%) never ran below Longhorn's 80% floor. No kubelet eviction |
+| 2026-12-22 16:33 | Step 7: kubelet `imageGCHighThresholdPercent: 70`, `imageGCLowThresholdPercent: 60`, `imageMaximumGCAge: 336h` merged (PR #4570), then applied to all six nodes without a reboot |
+| 2026-12-22 | After one GC cycle: k8s-05 38% used (images 133 → 26 GB), k8s-06 57% (122 → 63 GB), k8s-04 unchanged at 68% (below the trigger). All three disks `Schedulable=True` |
