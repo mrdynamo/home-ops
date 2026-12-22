@@ -11,9 +11,9 @@
 | channel-identifiarr        | 1 Gi  | Tuesday @ 10:00              | `0 10 * * 2`  | `0 15 * * 2`     | `0 16 * * 2`     |
 | chaptarr                   | 128Mi | Wednesday @ 10:00            | `0 10 * * 3`  | `0 15 * * 3`     | `0 16 * * 3`     |
 | classic4kast               | 1 Gi  | Tuesday @ 10:00              | `0 10 * * 2`  | `0 15 * * 2`     | `0 16 * * 2`     |
-| dispatcharr                | 1 Gi  | Friday @ 10:00               | `0 10 * * 5`  | `0 15 * * 5`     | `0 16 * * 5`     |
+| dispatcharr                | 1536Mi| Friday @ 10:00               | `0 10 * * 5`  | `0 15 * * 5`     | `0 16 * * 5`     |
 | emby                       | 12 Gi | Monday @ 10:00               | `0 10 * * 1`  | `0 15 * * 1`     | `0 16 * * 1`     |
-| enhanced-channel-manager   | 20 Gi | Tuesday @ 10:00              | `0 10 * * 2`  | `0 15 * * 2`     | `0 16 * * 2`     |
+| enhanced-channel-manager   | 3 Gi  | Tuesday @ 10:00              | `0 10 * * 2`  | `0 15 * * 2`     | `0 16 * * 2`     |
 | epg-matcharr               | 2 Gi  | Tuesday @ 10:00              | `0 10 * * 2`  | `0 15 * * 2`     | `0 16 * * 2`     |
 | goodreads-cookie-refresher | 1 Gi  | Thursday @ 09:00             | `0 9 * * 4`   | `0 14 * * 4`     | `0 15 * * 4`     |
 | homepage                   | 1 Gi  | Thursday @ 04:00             | `0 4 * * 4`   | `0 9 * * 4`      | `0 10 * * 4`     |
@@ -40,7 +40,7 @@
 | stirling-pdf               | 1 Gi  | Tuesday @ 09:00              | `0 9 * * 2`   | `0 14 * * 2`     | `0 15 * * 2`     |
 | streamflow                 | 1 Gi  | Tuesday @ 10:00              | `0 10 * * 2`  | `0 15 * * 2`     | `0 16 * * 2`     |
 | syncthing                  | 1 Gi  | Monday @ 12:00               | `0 12 * * 1`  | `0 17 * * 1`     | `0 18 * * 1`     |
-| teamarr                    | 6 Gi  | Tuesday @ 10:00              | `0 10 * * 2`  | `0 15 * * 2`     | `0 16 * * 2`     |
+| teamarr                    | 3 Gi  | Tuesday @ 10:00              | `0 10 * * 2`  | `0 15 * * 2`     | `0 16 * * 2`     |
 | tautulli                   | 4 Gi  | Friday @ 04:00               | `0 4 * * 5`   | `0 9 * * 5`      | `0 10 * * 5`     |
 | twitchpoints               | 1 Gi  | Friday @ 12:00               | `0 12 * * 5`  | `0 17 * * 5`     | `0 18 * * 5`     |
 | wizarr                     | 1 Gi  | Friday @ 08:00               | `0 8 * * 5`   | `0 13 * * 5`     | `0 14 * * 5`     |

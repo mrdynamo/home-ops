@@ -23,7 +23,7 @@ Judgment calls are marked with a question mark. Apps listed as tools live inside
 - tautulli, tracearr, maintainerr, kometa, wizarr
 - seerr (user-facing on the external gateway; it drives sonarr and radarr like maintainerr and kometa do)
 - calibre, calibre-web-automated, goodreads-cookie-refresher (moved, see [Status](#status))
-- dispatcharr (with enhanced-channel-manager, teamarr and its other tools)
+- dispatcharr, enhanced-channel-manager, teamarr, swaparr and the disabled Live TV tools (moved, see [Status](#status))
 
 **selfhosted**
 - invoiceninja (finance), paperless with paperless-gpt, tika and gotenberg (documents)
@@ -94,3 +94,4 @@ What doesn't need changing: the `external` gateway's `https` listener accepts ro
 | 2026-12-21 | `downloads` created. FlareSolverr added, Shelfmark moved from `default`.                    |
 | 2026-12-21 | Prowlarr, Sonarr, Radarr, Bazarr, SABnzbd, Recyclarr and Chaptarr moved from `default`, with smaller PVCs. Sonarr and Radarr posters moved to NFS. |
 | 2026-12-22 | `media` created. Calibre (still disabled), Calibre-Web Automated and goodreads-cookie-refresher moved from `default`; goodreads-cookie-refresher split out of CWA's `tools/`. Calibre's PVC shrunk to 768Mi. |
+| 2026-12-22 | Dispatcharr, Enhanced Channel Manager, Teamarr and Swaparr moved from `default`, with the 8 disabled Live TV tools; each tool split out of Dispatcharr's `tools/`. PVCs resized: Dispatcharr 2Gi → 1536Mi, ECM 20Gi → 3Gi, Teamarr 6Gi → 3Gi. |

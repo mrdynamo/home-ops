@@ -1,0 +1,46 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app dispatcharr
+  namespace: &namespace media
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  components:
+    - ../../../../components/dragonfly
+    - ../../../../components/dragonfly/mtls
+    - ../../../../components/nfs-scaler
+    - ../../../../components/volsync
+    - ../../../../components/database
+  dependsOn:
+    - name: dragonfly-operator
+      namespace: database
+    - name: longhorn
+      namespace: storage
+  interval: 1h
+  path: ./kubernetes/apps/media/dispatcharr/app
+  postBuild:
+    substitute:
+      APP: *app
+      NAMESPACE: *namespace
+      VOLSYNC_CAPACITY: 1536Mi
+      VOLSYNC_SCHEDULE: 0 15 * * 5 # Cron in UTC (CST: -6, CST: -5)
+      # the live proxy buffers every stream in Redis for 60s (redis_chunk_ttl):
+      # summed bitrate x 60s peaked at ~238MiB over 30 days (5 streams);
+      # Dragonfly keeps 80% of this for data (~410MiB)
+      DRAGONFLY_MEMORY: 512Mi
+    substituteFrom:
+      - name: cluster-secrets
+        kind: Secret
+  prune: true
+  retryInterval: 2m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: *namespace
+  timeout: 5m
+  wait: false
