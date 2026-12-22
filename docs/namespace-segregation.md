@@ -13,7 +13,7 @@ Most apps live in the `default` namespace. This plan splits them into namespaces
 
 ## Proposed app placement
 
-Judgment calls are marked with a question mark. Apps listed as tools live inside another app's directory today and move with it.
+Judgment calls are marked with a question mark. Apps listed as tools live inside another app's directory today (`<parent>/tools/<tool>`, with their Kustomization in the parent's `ks.yaml`). A move splits each tool out into its own entry at the namespace root, `kubernetes/apps/<ns>/<tool>/{ks.yaml,app/}`, so nothing stays under `tools/`. Its component paths lose one `../`, because Flux resolves them from `spec.path`. Disabled tools move too, with their line commented out of the namespace's `kustomization.yaml`.
 
 **downloads**
 - flaresolverr, shelfmark, prowlarr, sonarr, radarr, bazarr, sabnzbd, recyclarr, chaptarr (moved, see [Status](#status))
