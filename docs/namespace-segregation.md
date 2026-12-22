@@ -13,7 +13,7 @@ Most apps live in the `default` namespace. This plan splits them into namespaces
 
 ## Proposed app placement
 
-Judgment calls are marked with a question mark. Apps listed as tools live inside another app's directory today (`<parent>/tools/<tool>`, with their Kustomization in the parent's `ks.yaml`). A move splits each tool out into its own entry at the namespace root, `kubernetes/apps/<ns>/<tool>/{ks.yaml,app/}`, so nothing stays under `tools/`. Its component paths lose one `../`, because Flux resolves them from `spec.path`. Disabled tools move too, with their line commented out of the namespace's `kustomization.yaml`.
+Judgment calls are marked with a question mark. Apps listed as tools live inside another app's directory today (`<parent>/tools/<tool>`, with their Kustomization in the parent's `ks.yaml`). A move splits each tool out into its own entry at the namespace root, `kubernetes/apps/<ns>/<tool>/{ks.yaml,app/}`, so nothing stays under `tools/`. Its component paths lose one `../`, because Flux resolves them from `spec.path`. Disabled tools move too, with their line commented out of the namespace's `kustomization.yaml`, and their data comes across in the same move (checklist step 10).
 
 **downloads**
 - flaresolverr, shelfmark, prowlarr, sonarr, radarr, bazarr, sabnzbd, recyclarr, chaptarr (moved, see [Status](#status))
@@ -26,7 +26,7 @@ Judgment calls are marked with a question mark. Apps listed as tools live inside
 - dispatcharr, enhanced-channel-manager, teamarr, swaparr and the disabled Live TV tools (moved, see [Status](#status))
 
 **selfhosted**
-- invoiceninja (finance), paperless with paperless-gpt, tika and gotenberg (documents)
+- invoiceninja (finance), paperless with paperless-gpt, tika, gotenberg and the disabled paperless-ai (documents)
 - atuin (shell history), syncthing (files), open-webui (AI conversations)
 - karakeep (bookmarks), lubelogger (vehicle records), your-spotify (listening history)
 - twitchpoints? (stores account session cookies)
@@ -84,6 +84,12 @@ Move apps that call each other in the same change, so short service names keep w
 7. Namespaced objects that belong to the app move with it: Dragonfly NetworkPolicies, Silences, the NFS scaler HPA. The NFS scaler's `probe_success` metric isn't namespaced, so it works from any namespace.
 8. **Sizing:** a move recreates the PVC, so it's the time to shrink it. Size from the 7-day peaks of both `kubelet_volume_stats_used_bytes` and `longhorn_volume_actual_size_bytes`. On small volumes the binding alert is `LonghornVolumeActualSpaceUsedWarning` (on-disk size above 90% of capacity), not `KubePersistentVolumeFillingUp`: the on-disk size adds ext4 metadata (about 50 MiB per GiB) and data the filesystem freed but Longhorn keeps until the 6-hourly trim. A daily SQLite cleanup can add up to twice the database size for a few hours. Keep the estimated on-disk peak under about 70% of the new size. The restored data must fit too, so move or delete anything that leaves the PVC before the last snapshot. Update the VolSync table in `kubernetes/components/volsync/README.md` with the new size.
 9. Expect one-off Flux alerts while the old Kustomization points at a path that no longer exists. They clear once it is pruned.
+10. **Disabled apps move with their data:** a disabled app with a VolSync volume has no PVC, only Kopia snapshots under `<app>@<old-namespace>`, so enabling it later in the new namespace would start it empty. Handle every disabled app as part of the move, in two PRs:
+    - **Enable:** uncomment it, add the one-time `sourceNamespace` patch from step 3 and the [hardening baseline](#container-hardening-baseline-all-namespaces). An app that changes other apps on its own (stream reordering, EPG matching) gets `replicas: 0` for this pass: `longhorn-fast` binds without a consumer, and the backup is a CSI snapshot, so neither needs a pod.
+    - **Check and back up:** confirm the restored volume has data (an empty one means the app was never backed up), check that the running apps start with the hardening, then take a manual snapshot in the new namespace.
+    - **Disable:** comment it out again, and remove the patch and any `replicas: 0`. The hardening and sizing stay. Flux prunes the volume, and its data lives on as `<app>@<new-namespace>` snapshots.
+
+    Enabling it later is then just uncommenting its line.
 
 What doesn't need changing: the `external` gateway's `https` listener accepts routes from all namespaces, and the `onepassword` ClusterSecretStore has no namespace conditions.
 
