@@ -59,6 +59,7 @@ spec:
                 memory: 1952Mi
                 nvidia.com/gpu.shared: 1 # Request portion of shared GPU
     defaultPodOptions:
+      automountServiceAccountToken: false
       runtimeClassName: nvidia
       affinity:
         nodeAffinity:
@@ -68,6 +69,7 @@ spec:
                   - key: nvidia.com/gpu.count
                     operator: Gt
                     values: ["0"]
+      # Root: the linuxserver s6 init starts as root and drops to PUID/PGID 1000 itself
       # securityContext:
       #   runAsNonRoot: false
       #   runAsUser: 1000

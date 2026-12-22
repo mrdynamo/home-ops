@@ -85,6 +85,8 @@ spec:
         #                 values: ["calibre"]
         #           topologyKey: kubernetes.io/hostname
     defaultPodOptions:
+      automountServiceAccountToken: false
+      # Root: the linuxserver-style s6 init chowns /config and drops to PUID/PGID 1000 itself
       securityContext:
         runAsNonRoot: false
         runAsUser: 0
