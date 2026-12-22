@@ -575,7 +575,7 @@ mcp_servers:
     transport: http
     auth_type: bearer_token
     auth_value: os.environ/ECM_MCP_API_KEY
-    url: http://enhanced-channel-manager.default.svc:6101/mcp
+    url: http://enhanced-channel-manager.media.svc.cluster.local:6101/mcp
     description: "Enhanced Channel Manager MCP Server"
 
   konflate_mcp_server:

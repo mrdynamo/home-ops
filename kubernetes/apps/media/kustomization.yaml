@@ -10,4 +10,16 @@ resources:
   - ./namespace.yaml
   - ./calibre/ks.yaml
   - ./calibre-web-automated/ks.yaml
+  # - ./channel-identifiarr/ks.yaml
+  # - ./classic4kast/ks.yaml
+  - ./dispatcharr/ks.yaml
+  # - ./emby-logos/ks.yaml
+  - ./enhanced-channel-manager/ks.yaml
+  # - ./epg-matcharr/ks.yaml
+  # - ./game-thumbs/ks.yaml
   - ./goodreads-cookie-refresher/ks.yaml
+  # - ./kptv-fast/ks.yaml
+  # - ./streamflow/ks.yaml
+  - ./swaparr/ks.yaml
+  - ./teamarr/ks.yaml
+  # - ./webpage-hls/ks.yaml

@@ -328,11 +328,11 @@
             href: https://dispatcharr.${INTERNAL_SECRET_DOMAIN}/
             description: Live TV management
             icon: dispatcharr.svg
-            namespace: default
+            namespace: media
             app: dispatcharr
             widget:
               type: dispatcharr
-              url: http://dispatcharr.default.svc.cluster.local:9191
+              url: http://dispatcharr.media.svc.cluster.local:9191
               username: {{HOMEPAGE_VAR_DISPATCHARR_ADMIN_USER}}
               password: {{HOMEPAGE_VAR_DISPATCHARR_ADMIN_PASS}}
               enableActiveStreams: true
@@ -340,31 +340,31 @@
             href: https://teamarr.${INTERNAL_SECRET_DOMAIN}/
             description: Teamarr for Dispatcharr
             icon: https://raw.githubusercontent.com/Pharaoh-Labs/teamarr/refs/heads/main/frontend/public/logo.svg
-            namespace: default
+            namespace: media
             app: teamarr
         - Enhanced Channel Manager:
             href: https://enhanced-channel-manager.${INTERNAL_SECRET_DOMAIN}/
             description: Enhanced Channel Manager for Dispatcharr
             icon: https://raw.githubusercontent.com/MotWakorb/enhancedchannelmanager/refs/heads/main/frontend/src/assets/ECMLogo.png
-            namespace: default
+            namespace: media
             app: enhanced-channel-manager
         - Swaparr:
             href: https://swaparr.${INTERNAL_SECRET_DOMAIN}/
             description: Stream switching for Dispatcharr
             icon: https://raw.githubusercontent.com/mckenna654/swaparr/refs/heads/main/Swaparr.png
-            namespace: default
+            namespace: media
             app: swaparr
         - EPG Matcharr:
             href: https://epg-matcharr.${INTERNAL_SECRET_DOMAIN}/
             description: EPG matching for Dispatcharr
             # icon: https://raw.githubusercontent.com/bjw-s-labs/epg-matcharr/refs/heads/main/frontend/public/logo.svg
-            namespace: default
+            namespace: media
             app: epg-matcharr
         - Channel Identifiarr:
             href: https://channel-identifiarr.${INTERNAL_SECRET_DOMAIN}/
             description: Channel Identifiarr for Dispatcharr
             icon: https://images.emojiterra.com/microsoft/fluent-emoji/15.1/512px/1f6f0_flat.png
-            namespace: default
+            namespace: media
             app: channel-identifiarr
         - Calibre Web:
             href: https://ebooks.${SECRET_DOMAIN}/
