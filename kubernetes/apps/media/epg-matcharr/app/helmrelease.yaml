@@ -21,7 +21,6 @@ spec:
   values:
     controllers:
       *app :
-        replicas: 0 # One-time data-only pass (restore + backup in media); removed when the tools are disabled again
         containers:
           app:
             image:

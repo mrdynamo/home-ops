@@ -21,7 +21,6 @@ spec:
   values:
     controllers:
       streamflow:
-        replicas: 0 # One-time data-only pass (restore + backup in media); removed when the tools are disabled again
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
