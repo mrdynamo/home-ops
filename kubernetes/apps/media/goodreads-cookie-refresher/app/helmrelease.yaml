@@ -108,6 +108,7 @@ spec:
               limits:
                 memory: 1797Mi
     defaultPodOptions:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1200

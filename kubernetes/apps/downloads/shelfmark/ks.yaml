@@ -16,7 +16,7 @@ spec:
     - name: longhorn
       namespace: storage
     - name: calibre-web-automated
-      namespace: default
+      namespace: media
     - name: flaresolverr
       namespace: *namespace
   interval: 1h

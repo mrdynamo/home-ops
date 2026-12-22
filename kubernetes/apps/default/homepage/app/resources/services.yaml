@@ -370,7 +370,7 @@
             href: https://ebooks.${SECRET_DOMAIN}/
             description: E-Book library web interface
             icon: calibre-web.svg
-            namespace: default
+            namespace: media
             app: calibre-web-automated
             # widget:
             #   type: calibreweb
@@ -381,7 +381,7 @@
             href: https://calibre.${INTERNAL_SECRET_DOMAIN}/
             description: Calibre server webui
             icon: calibre.svg
-            namespace: default
+            namespace: media
             app: calibre
 
     - Management:
