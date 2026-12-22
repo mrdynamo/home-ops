@@ -11,6 +11,15 @@ configMapGenerator:
       - automation_config.json=./resources/automation_config.json
       - channel_regex_config.json=./resources/channel_regex_config.json
       - stream_checker_config.json=./resources/stream_checker_config.json
+# One-time: the kopia snapshots were written as streamflow@default, so the restore in the new namespace has to read
+# that identity. Remove this patch once the first backup from the media namespace has completed.
+patches:
+  - target:
+      kind: ReplicationDestination
+    patch: |-
+      - op: add
+        path: /spec/kopia/sourceIdentity/sourceNamespace
+        value: default
 generatorOptions:
   disableNameSuffixHash: true
   annotations:
