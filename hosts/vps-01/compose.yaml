@@ -60,10 +60,13 @@ services:
       # From /etc/vps/vps.env (deploy --env-file); the deploy fails if it's missing.
       AGENT_PASSWORD: ${CROWDSEC_AGENT_PASSWORD:?missing from /etc/vps/vps.env}
       # ZoeyVid/npmplus includes the AppSec virtual-patching and generic rules.
-      COLLECTIONS: ZoeyVid/npmplus crowdsecurity/sshd crowdsecurity/linux
+      # appsec-bot-challenge: browser challenge (bot detection), scoped by crowdsec-bot-scope.
+      COLLECTIONS: ZoeyVid/npmplus crowdsecurity/appsec-bot-challenge crowdsecurity/sshd crowdsecurity/linux
     configs:
       - source: crowdsec-acquis
         target: /etc/crowdsec/acquis.d/vps.yaml
+      - source: crowdsec-bot-scope
+        target: /etc/crowdsec/appsec-configs/bot-challenge-scope.yaml
     volumes:
       - /srv/vps/crowdsec/config:/etc/crowdsec
       - /srv/vps/crowdsec/data:/var/lib/crowdsec/data
@@ -92,7 +95,35 @@ configs:
       listen_addr: 0.0.0.0:7422
       appsec_configs:
         - crowdsecurity/appsec-default
+        # The wildcard only matches installed crowdsecurity items, so the local scope is listed by name.
+        - local/bot-challenge-scope
+        - crowdsecurity/appsec-bot-*
       name: appsec
       source: appsec
       labels:
         type: appsec
+  crowdsec-bot-scope:
+    content: |
+      # The bot-challenge bundle challenges every request that no pre_eval exempts. Only browser
+      # page loads (a GET asking for HTML) are challenged here: app clients (Plex, Emby, IPTV
+      # players), API calls, webhooks and asset requests never ask for HTML. A client that gets
+      # the challenge and never solves it is banned by appsec-bot-challenge-too-many-requests.
+      # A browser solves it once per host and sends the cookie after that.
+      name: local/bot-challenge-scope
+      inband:
+        pre_eval:
+          - filter: >-
+              req.Method != 'GET' ||
+              !(lower(req.Header.Get('Accept')) contains 'text/html')
+            apply:
+              - ExemptFromChallenge("not-a-page-load")
+          # Xtream Codes, M3U, EPG and HDHomeRun endpoints (Dispatcharr), in case a player
+          # sends a browser-like Accept header.
+          - filter: >-
+              req.URL.Path in ['/get.php', '/player_api.php', '/panel_api.php', '/xmltv.php'] ||
+              req.URL.Path startsWith '/live/' || req.URL.Path startsWith '/movie/' ||
+              req.URL.Path startsWith '/series/' || req.URL.Path startsWith '/timeshift/' ||
+              req.URL.Path startsWith '/output/' || req.URL.Path startsWith '/proxy/' ||
+              req.URL.Path startsWith '/hdhr/'
+            apply:
+              - ExemptFromChallenge("iptv")
