@@ -41,7 +41,7 @@ topf applies the patch folders in that order (`all/` → role → `node/<host>/`
 | `k8s-03` | `192.168.30.23` | control-plane | `control-base` | `/dev/sda` |
 | `k8s-04` | `192.168.30.24` | worker | `worker-intel-gpu` (Intel UHD 750) | `/dev/nvme0n1` |
 | `k8s-05` | `192.168.30.25` | worker | `worker-base` | `/dev/sda` |
-| `k8s-06` | `192.168.30.26` | worker | `worker-gpu-lts-prop` (NVIDIA) | `/dev/sda` |
+| `k8s-06` | `192.168.30.26` | worker | `worker-base` (its Quadro P400 has no Talos 1.15 driver) | `/dev/sda` |
 
 - **Per-node data.** Each node's `data:` holds its `mac` (used to pick the network link) and `installDisk`.
 - **Encrypted values.** The top-level `data:` holds `secretDomain` (for the OIDC issuer) and `etcdSecretboxSecret`. Only those two keys are encrypted (the `talos/topf\.yaml$` rule in `.sops.yaml`). The rest of the file stays readable, so Renovate can bump the versions.

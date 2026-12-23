@@ -42,11 +42,13 @@ nodes:
     data:
       mac: 00:50:56:9e:7e:65
       installDisk: /dev/sda
-  # Nvidia LTS Proprietary
+  # Quadro P400 (Pascal) has no driver on Talos 1.15: the LTS branch (620) is open-only and the
+  # production branch (595) dropped Pascal. worker-base until a Turing+ card replaces it, then
+  # worker-gpu-lts-oss.
   - host: k8s-06
     ip: 192.168.30.26
     role: worker
-    schematicId: '@schematics/worker-gpu-lts-prop.yaml.j2'
+    schematicId: '@schematics/worker-base.yaml.j2'
     data:
       mac: 00:50:56:9e:e9:f1
       installDisk: /dev/sda
