@@ -57,15 +57,19 @@ render-config node="": secrets
     topf {{ if node == "" { "" } else { "--nodes-filter '^" + node + "$'" } }} render --output "{{ talos_dir }}/output"
     just log info "Rendered Talos config" "dir" "{{ talos_dir }}/output"
 
-[doc('Reset every node back to maintenance mode, destroying the cluster (full=true wipes the whole disk)')]
+# Since topf 0.7.0, `topf reset` shuts the node down unless `--reboot=true` is set. The wipe
+# defaults to the whole system disk; `false` keeps everything but STATE and EPHEMERAL.
+# Positional: `just talos reset true`. `full=true` would be passed literally, so the pattern rejects it.
+[arg('full', pattern='true|false')]
+[doc('Reset every node back to maintenance mode, destroying the cluster (true wipes the whole disk)')]
 reset full="false":
     gum confirm "Reset ALL nodes to maintenance mode? This destroys the cluster." --default="No" && \
-        topf --confirm=false reset --graceful=false --full={{ full }} || exit 0
+        topf --confirm=false reset --graceful=false --reboot=true {{ if full == "true" { "" } else { "--system-labels-to-wipe STATE --system-labels-to-wipe EPHEMERAL" } }} || exit 0
 
 [doc('Reset a node')]
 reset-node node:
     gum confirm "Reset node {{ node }}?" --default="No" && \
-        topf --confirm=false --nodes-filter "^{{ node }}$" reset --graceful=false || exit 0
+        topf --confirm=false --nodes-filter "^{{ node }}$" reset --graceful=false --reboot=true || exit 0
 
 [doc('Shutdown a node')]
 shutdown-node node:
@@ -112,8 +116,9 @@ drain-preflight node:
 node-ip node:
     yq -e '.nodes[] | select(.host == "{{ node }}") | .ip' "{{ topf_config }}"
 
-# topf generates the secrets bundle on first use and writes it in plaintext when
-# `sops encrypt` fails. Never carry on with a bundle that is not encrypted.
+# topf generates the secrets bundle on first use. Since 0.7.0 it stops when `sops encrypt` fails
+# instead of writing the bundle in plaintext; this check stays as a second guard. Never carry on
+# with a bundle that is not encrypted.
 [private]
 secrets:
     file="{{ talos_dir }}/$(yq '.secretsPath // "secrets.yaml"' "{{ topf_config }}")"; \

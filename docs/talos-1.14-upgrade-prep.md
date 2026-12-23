@@ -87,7 +87,7 @@ topf reads `talos/topf.yaml` through `TOPFCONFIG` (set in `.mise.toml`), so it w
 | `just talos upgrade-node <host>` | `topf upgrade` to `talosVersion`, powercycle reboot. Routine upgrades are done by Tuppr. |
 | `just talos upgrade-k8s [version]` | `talosctl upgrade-k8s`, defaulting to `kubernetesVersion`. |
 | `just talos reboot-node` / `shutdown-node` / `reset-node <host>` | Single-node lifecycle, each behind a `gum confirm`. |
-| `just talos reset [full=true]` | Resets every node to maintenance mode. Destroys the cluster. |
+| `just talos reset [true]` | Resets every node to maintenance mode and reboots it. Destroys the cluster. The default wipes only `STATE` and `EPHEMERAL`; `true` wipes the whole system disk. |
 | `just bootstrap` | Builds the cluster from scratch (section 4). |
 | `just manage kubeconfig` | Replaces the admin `kubeconfig` with the OIDC one once Authentik is up; see [kubernetes-oidc-authentik.md](kubernetes-oidc-authentik.md). |
 | `just manage talosconfig` | Recovers a lost talosconfig: regenerates it from `talos/secrets.sops.yaml` (needs the age key). Unlike `just talos talosconfig`, it refuses to run when the bundle is missing instead of generating a new one. |
@@ -115,7 +115,7 @@ To change a patch: edit it, run `just talos diff-node <host>` for each affected 
 
 The bootstrap stages use the admin `kubeconfig`, because OIDC needs Authentik, which isn't running yet. Never run `just bootstrap` against a running cluster: `helmfile sync` would take over releases that Flux manages.
 
-After a bootstrap on new hardware, commit the new `talos/secrets.sops.yaml` after checking it is encrypted (`head -3` shows `ENC[...]`). topf writes the bundle in plaintext if `sops encrypt` fails.
+After a bootstrap on new hardware, commit the new `talos/secrets.sops.yaml` after checking it is encrypted (`head -3` shows `ENC[...]`). Since 0.7.0, topf stops instead of writing the bundle in plaintext when `sops encrypt` fails, but check anyway.
 
 ---
 
