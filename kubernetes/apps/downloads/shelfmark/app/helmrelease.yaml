@@ -55,7 +55,7 @@ spec:
               # The built-in bypasser cannot pass OceanofPDF's Cloudflare Turnstile, so use FlareSolverr. The solve
               # takes ~75-80 s, so the default 60000 ms always times out.
               USING_EXTERNAL_BYPASSER: true
-              EXT_BYPASSER_URL: http://flaresolverr:8191
+              EXT_BYPASSER_URL: http://flaresolverr.downloads.svc.cluster.local:8191
               EXT_BYPASSER_PATH: /v1
               EXT_BYPASSER_TIMEOUT: "120000"
             probes:
