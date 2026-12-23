@@ -1,13 +1,16 @@
 ---
 cluster:
   allowSchedulingOnControlPlanes: false
-  etcd:
-    extraArgs:
-      heartbeat-interval: "500"
-      election-timeout: "5000"
-      listen-metrics-urls: http://0.0.0.0:2381
-    advertisedSubnets:
-      - 192.168.30.0/24
+---
+# Talos 1.15 moved `.cluster.etcd` to EtcdMemberConfig and rejects a config that sets both.
+apiVersion: v1alpha1
+kind: EtcdMemberConfig
+extraArgs:
+  heartbeat-interval: "500"
+  election-timeout: "5000"
+  listen-metrics-urls: http://0.0.0.0:2381
+advertisedSubnets:
+  - 192.168.30.0/24
 ---
 # CoreDNS is deployed by Flux
 apiVersion: v1alpha1
