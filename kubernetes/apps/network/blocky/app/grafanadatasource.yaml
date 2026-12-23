@@ -20,6 +20,10 @@ spec:
       dashboards: grafana
   datasource:
     type: prometheus
-    name: blocky-api
+    # Display name only (nothing refers to it). Being Prometheus type, it shows
+    # up in every dashboard's Prometheus datasource variable. Grafana falls back
+    # to the first entry alphabetically when a saved value doesn't resolve, so
+    # the name must sort after "prometheus" or those panels query Blocky (404).
+    name: zz-blocky-api
     access: proxy
     url: http://blocky-metrics.${NAMESPACE}.svc.cluster.local:4000
