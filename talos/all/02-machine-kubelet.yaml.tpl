@@ -5,9 +5,6 @@ machine:
     defaultRuntimeSeccompProfileEnabled: true
     disableManifestsDirectory: true
     extraConfig:
-      featureGates:
-        ResourceHealthStatus: true
-        DRAExtendedResource: true
       serializeImagePulls: false
       # Images share the EPHEMERAL partition with Longhorn, which stops placing replicas at 80% used
       # (storageMinimalAvailablePercentage: "20"). The kubelet defaults (GC from 85%, no age limit)
