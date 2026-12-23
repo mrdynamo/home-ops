@@ -114,6 +114,7 @@ spec:
             app:
               - path: /config/metadata
                 subPath: emby/metadata
+      # Logs (about 1 GB a day from Live TV guide refreshes) go to the library export (sync=disabled) instead of the backed-up PVC
       media:
         type: nfs
         server: 192.168.30.51
@@ -121,6 +122,8 @@ spec:
         globalMounts:
           - path: /media
             readOnly: false
+          - path: /config/logs
+            subPath: emby/logs
       scripts:
         type: configMap
         name: *app
