@@ -16,7 +16,8 @@ resources:
   - ./ksgate/ks.yaml
   - ./node-feature-discovery/ks.yaml
   - ./priority-classes/ks.yaml
-  - ./nvidia-k8s-device-plugin/ks.yaml
+  # Disabled: k8s-06's Quadro P400 has no Talos 1.15 driver (see talos/topf.yaml)
+  # - ./nvidia-k8s-device-plugin/ks.yaml
   - ./metrics-server/ks.yaml
   - ./reflector/ks.yaml
   - ./reloader/ks.yaml
