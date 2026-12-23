@@ -106,7 +106,7 @@ them, trust the files and say so in the review.
 ## Media
 
 - **Plex**: `ghcr.io/home-operations/plex` in
-  `kubernetes/apps/default/plex/app/helmrelease.yaml` (app-template). The image
+  `kubernetes/apps/media/plex/app/helmrelease.yaml` (app-template). The image
   repackages the Plex Media Server build, so the tag *is* the PMS version.
   `plexinc/pms-docker` and `home-operations/containers` have no per-build release
   notes. The `upstream-release-notes` provider pulls them from the official forum

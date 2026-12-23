@@ -316,13 +316,13 @@
             href: https://plex.${SECRET_DOMAIN}/
             description: Primary Plex server
             icon: plex.svg
-            namespace: default
+            namespace: media
             app: plex
         - Emby:
             href: https://emby.${SECRET_DOMAIN}/
             description: Secondary Emby server
             icon: emby.svg
-            namespace: default
+            namespace: media
             app: emby
         - Dispatcharr:
             href: https://dispatcharr.${INTERNAL_SECRET_DOMAIN}/
@@ -389,53 +389,53 @@
             href: https://tracearr.${INTERNAL_SECRET_DOMAIN}/
             description: Tracearr for Plex/Emby streaming statistics
             icon: tracearr.svg
-            namespace: default
+            namespace: media
             app: tracearr
             widget:
                 type: tracearr
-                url: http://tracearr.default.svc.cluster.local:3000
+                url: http://tracearr.media.svc.cluster.local:3000
                 key: {{HOMEPAGE_VAR_TRACEARR_API_KEY}}
         - Tautulli:
             href: https://tautulli.${INTERNAL_SECRET_DOMAIN}/
             description: Plex server streaming statistics
             icon: tautulli.svg
-            namespace: default
+            namespace: media
             app: tautulli
             widget:
                 type: tautulli
-                url: http://tautulli.default.svc.cluster.local:80
+                url: http://tautulli.media.svc.cluster.local:80
                 key: {{HOMEPAGE_VAR_TAUTULLI_API_KEY}}
         - Seerr:
             href: https://plexrequests.${SECRET_DOMAIN}
             description: Media request management
             icon: jellyseerr.svg
-            namespace: default
+            namespace: media
             app: seerr
             widget:
                 type: jellyseerr
-                url: http://seerr.default.svc.cluster.local:80
+                url: http://seerr.media.svc.cluster.local:80
                 key: {{HOMEPAGE_VAR_SEERR_API_KEY}}
         - Wizarr:
             href: https://joinplex.${SECRET_DOMAIN}/
             description: Plex user management
             icon: wizarr.svg
-            namespace: default
+            namespace: media
             app: wizarr
         - Maintainerr:
             href: https://maintainerr.${INTERNAL_SECRET_DOMAIN}/
             description: Media deletion management
             icon: maintainerr.svg
-            namespace: default
+            namespace: media
             app: maintainerr
             widget:
               type: maintainerr
-              url: http://maintainerr.default.svc.cluster.local:80
+              url: http://maintainerr.media.svc.cluster.local:80
               key: {{HOMEPAGE_VAR_MAINTAINERR_API_KEY}}
         - Nexroll:
             href: https://nexroll.${INTERNAL_SECRET_DOMAIN}/
             description: Plex pre-roll configuration
             icon: https://raw.githubusercontent.com/JFLXCLOUD/NeXroll/refs/heads/main/NeXroll/icon_1758297097_256x256.png
-            namespace: default
+            namespace: media
             app: nexroll
         - Your Spotify:
             href: https://spotty.${SECRET_DOMAIN}/

@@ -13,13 +13,23 @@ resources:
   # - ./channel-identifiarr/ks.yaml
   # - ./classic4kast/ks.yaml
   - ./dispatcharr/ks.yaml
+  - ./emby/ks.yaml
   # - ./emby-logos/ks.yaml
   - ./enhanced-channel-manager/ks.yaml
   # - ./epg-matcharr/ks.yaml
   # - ./game-thumbs/ks.yaml
   - ./goodreads-cookie-refresher/ks.yaml
+  - ./imagemaid/ks.yaml
+  - ./kometa/ks.yaml
   # - ./kptv-fast/ks.yaml
+  - ./maintainerr/ks.yaml
+  - ./nexroll/ks.yaml
+  - ./plex/ks.yaml
+  - ./seerr/ks.yaml
   # - ./streamflow/ks.yaml
   - ./swaparr/ks.yaml
+  - ./tautulli/ks.yaml
   - ./teamarr/ks.yaml
+  - ./tracearr/ks.yaml
   # - ./webpage-hls/ks.yaml
+  - ./wizarr/ks.yaml

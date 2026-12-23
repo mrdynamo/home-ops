@@ -34,7 +34,7 @@ spec:
                 memory: 1152Mi
             env:
               DISPATCHARR_URL: http://dispatcharr.media.svc.cluster.local:9191
-              EMBY_URL: http://emby.default.svc.cluster.local:8096
+              EMBY_URL: http://emby.media.svc.cluster.local:8096
             envFrom:
               - secretRef:
                   name: "{{ .Release.Name }}-secret"

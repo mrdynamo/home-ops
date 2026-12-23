@@ -19,9 +19,9 @@ Judgment calls are marked with a question mark. Apps listed as tools live inside
 - flaresolverr, shelfmark, prowlarr, sonarr, radarr, bazarr, sabnzbd, recyclarr, chaptarr (moved, see [Status](#status))
 
 **media**
-- plex (with its tools, including nexroll), emby
-- tautulli, tracearr, maintainerr, kometa, wizarr
-- seerr (user-facing on the external gateway; it drives sonarr and radarr like maintainerr and kometa do)
+- plex, imagemaid, nexroll, emby (moved, see [Status](#status))
+- tautulli, tracearr, maintainerr, kometa, wizarr (moved, see [Status](#status))
+- seerr (user-facing on the external gateway; it drives sonarr and radarr like maintainerr and kometa do; moved, see [Status](#status))
 - calibre, calibre-web-automated, goodreads-cookie-refresher (moved, see [Status](#status))
 - dispatcharr, enhanced-channel-manager, teamarr, swaparr and the disabled Live TV tools (moved, see [Status](#status))
 
@@ -102,3 +102,4 @@ What doesn't need changing: the `external` gateway's `https` listener accepts ro
 | 2026-12-22 | `media` created. Calibre (still disabled), Calibre-Web Automated and goodreads-cookie-refresher moved from `default`; goodreads-cookie-refresher split out of CWA's `tools/`. Calibre's PVC shrunk to 768Mi. |
 | 2026-12-22 | Dispatcharr, Enhanced Channel Manager, Teamarr and Swaparr moved from `default`, with the 8 disabled Live TV tools; each tool split out of Dispatcharr's `tools/`. PVCs resized: Dispatcharr 2Gi → 1536Mi, ECM 20Gi → 3Gi, Teamarr 6Gi → 3Gi. |
 | 2026-12-22 | The 8 disabled Live TV tools enabled once: the four with a volume (channel-identifiarr, classic4kast, epg-matcharr, streamflow) restored from their `default` snapshots and backed up from `media`, all eight hardened, then disabled again. classic4kast's PVC grown 1Gi → 1536Mi (restored data 763 MiB). |
+| 2026-12-24 | Plex, Emby, Tautulli, Tracearr, Kometa, Maintainerr, Seerr and Wizarr moved from `default`; ImageMaid and NeXroll split out of Plex's `tools/`. Plex and Emby artwork stays on NFS (`tank/media/metadata`), so the `artwork-sync` init containers are gone. Kometa's artwork moves there too: its original-poster backups (`kometa/overlays`, 3.1 GiB) off the PVC and its asset folders (`kometa/assets`) out of the library export. Emby's logs (about 1 GB a day) move off its PVC to the library export (`emby/logs`). PVCs resized: Plex 18Gi → 4Gi, Emby 12Gi → 3Gi, Kometa 6Gi → 512Mi, Tautulli 4Gi → 2Gi (image cache → `emptyDir`), Maintainerr and Seerr 1Gi → 256Mi, Wizarr 1Gi → 512Mi, NeXroll 1Gi → 256Mi. |
