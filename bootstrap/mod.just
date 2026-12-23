@@ -33,7 +33,7 @@ talos:
     # topf connects insecurely to nodes in maintenance mode and applies nothing to a node
     # that already runs this config. No node is Ready until Cilium is installed.
     for n in {{ nodes }}; do \
-        if ! TOPF_CONFIRM=false just talos apply-node "$n" --allow-not-ready --skip-post-apply-checks; then \
+        if ! TOPF_CONFIRM=false just talos apply-node "$n" --allow-not-ready --skip-stabilization; then \
             just log fatal "Failed to apply Talos configuration" "stage" "$0" "node" "$n"; \
             exit 1; \
         fi; \
