@@ -30,7 +30,6 @@
     'prIgnoreNotification',
   ],
   ignorePaths: [
-    '**/resources/**',
     '**/*.sops.*',
   ],
   flux: {
