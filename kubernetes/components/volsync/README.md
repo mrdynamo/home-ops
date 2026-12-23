@@ -12,7 +12,7 @@
 | chaptarr                   | 128Mi | Wednesday @ 10:00            | `0 10 * * 3`  | `0 15 * * 3`     | `0 16 * * 3`     |
 | classic4kast               | 1536Mi| Tuesday @ 10:00              | `0 10 * * 2`  | `0 15 * * 2`     | `0 16 * * 2`     |
 | dispatcharr                | 1536Mi| Friday @ 10:00               | `0 10 * * 5`  | `0 15 * * 5`     | `0 16 * * 5`     |
-| emby                       | 5 Gi  | Monday @ 10:00               | `0 10 * * 1`  | `0 15 * * 1`     | `0 16 * * 1`     |
+| emby                       | 3 Gi  | Monday @ 10:00               | `0 10 * * 1`  | `0 15 * * 1`     | `0 16 * * 1`     |
 | enhanced-channel-manager   | 3 Gi  | Tuesday @ 10:00              | `0 10 * * 2`  | `0 15 * * 2`     | `0 16 * * 2`     |
 | epg-matcharr               | 2 Gi  | Tuesday @ 10:00              | `0 10 * * 2`  | `0 15 * * 2`     | `0 16 * * 2`     |
 | goodreads-cookie-refresher | 1 Gi  | Thursday @ 09:00             | `0 9 * * 4`   | `0 14 * * 4`     | `0 15 * * 4`     |
