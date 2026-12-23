@@ -8,15 +8,6 @@ configMapGenerator:
   - name: emby
     files:
       - recording-post-processor.sh=./resources/recording-post-processor.sh
-# One-time: the kopia snapshots were written as emby@default, so the restore in the new namespace has to read
-# that identity. Remove this patch once the first backup from the media namespace has completed.
-patches:
-  - target:
-      kind: ReplicationDestination
-    patch: |-
-      - op: add
-        path: /spec/kopia/sourceIdentity/sourceNamespace
-        value: default
 generatorOptions:
   disableNameSuffixHash: true
   annotations:

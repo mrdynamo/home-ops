@@ -12,15 +12,6 @@ configMapGenerator:
       - movies.yaml=./resources/movies.yaml
       - tv.yaml=./resources/tv.yaml
       - remove-overlays.yaml=./resources/remove-overlays.yaml
-# One-time: the kopia snapshots were written as kometa@default, so the restore in the new namespace has to read
-# that identity. Remove this patch once the first backup from the media namespace has completed.
-patches:
-  - target:
-      kind: ReplicationDestination
-    patch: |-
-      - op: add
-        path: /spec/kopia/sourceIdentity/sourceNamespace
-        value: default
 generatorOptions:
   disableNameSuffixHash: true
   annotations:
