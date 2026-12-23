@@ -4,7 +4,7 @@ Copy `~/downloads/Emby.Plugin.Sse.0.4.1.dll` into the Emby PVC at
 `/config/plugins/Emby.Plugin.Sse.dll`.
 
 Emby runs as UID/GID `1000:1000` (see
-[kubernetes/apps/default/emby/app/helmrelease.yaml](../kubernetes/apps/default/emby/app/helmrelease.yaml)).
+[kubernetes/apps/media/emby/app/helmrelease.yaml](../kubernetes/apps/media/emby/app/helmrelease.yaml)).
 The PVC's `fsGroup` is `1000`, so any file written into `/config/plugins/`
 must end up owned by `1000:1000` — otherwise Emby may fail to read it on
 next start.
@@ -21,8 +21,8 @@ into a temp dir, so the target path must live under `/config` (not
 Releases the RWO PVC attachment so the copy pod can claim it.
 
 ```bash
-kubectl -n default scale deployment/emby --replicas=0
-kubectl -n default wait pod -l app.kubernetes.io/name=emby --for=delete --timeout=120s
+kubectl -n media scale deployment/emby --replicas=0
+kubectl -n media wait pod -l app.kubernetes.io/name=emby --for=delete --timeout=120s
 ```
 
 ### 2. Launch a helper pod that mounts the Emby PVC
@@ -31,7 +31,7 @@ Runs as `1000:1000` so writes land owned correctly, with
 `readOnlyRootFilesystem: true` matching Emby's security posture.
 
 ```bash
-kubectl -n default run emby-plugin-copy \
+kubectl -n media run emby-plugin-copy \
   --image=alpine:3.20 \
   --restart=Never \
   --overrides='{
@@ -56,7 +56,7 @@ kubectl -n default run emby-plugin-copy \
 ### 3. Wait for the helper pod to be Ready
 
 ```bash
-kubectl -n default wait pod emby-plugin-copy --for=condition=Ready --timeout=120s
+kubectl -n media wait pod emby-plugin-copy --for=condition=Ready --timeout=120s
 ```
 
 ### 4. Copy the DLL into the pod
@@ -65,7 +65,7 @@ Target a path under `/config` because that's the only writable surface
 in the pod (everything else is `readOnlyRootFilesystem`).
 
 ```bash
-kubectl -n default cp \
+kubectl -n media cp \
   ~/downloads/Emby.Plugin.Sse.0.4.1.dll \
   emby-plugin-copy:/config/plugins/Emby.Plugin.Sse.0.4.1.dll \
   -c copy
@@ -78,7 +78,7 @@ manifest class name, so the `0.4.1` version suffix must be dropped.
 `kubectl cp` extracts as `root:root`, so `chown` is required.
 
 ```bash
-kubectl -n default exec emby-plugin-copy -c copy -- sh -c '
+kubectl -n media exec emby-plugin-copy -c copy -- sh -c '
   mv /config/plugins/Emby.Plugin.Sse.0.4.1.dll /config/plugins/Emby.Plugin.Sse.dll &&
   chown 1000:1000 /config/plugins/Emby.Plugin.Sse.dll &&
   chmod 0644 /config/plugins/Emby.Plugin.Sse.dll &&
@@ -91,14 +91,14 @@ kubectl -n default exec emby-plugin-copy -c copy -- sh -c '
 Releases the Longhorn RWO attachment so Emby can reattach on scale-up.
 
 ```bash
-kubectl -n default delete pod emby-plugin-copy --wait=true
+kubectl -n media delete pod emby-plugin-copy --wait=true
 ```
 
 ### 7. Scale Emby back up
 
 ```bash
-kubectl -n default scale deployment/emby --replicas=1
-kubectl -n default wait deployment/emby --for=condition=Available --timeout=300s
+kubectl -n media scale deployment/emby --replicas=1
+kubectl -n media wait deployment/emby --for=condition=Available --timeout=300s
 ```
 
 ### 8. Verify
@@ -114,6 +114,6 @@ the pod's stdin:
 
 ```bash
 cat ~/downloads/Emby.Plugin.Sse.0.4.1.dll | \
-  kubectl -n default exec -i emby-plugin-copy -c copy -- \
+  kubectl -n media exec -i emby-plugin-copy -c copy -- \
   sh -c 'cat > /config/plugins/Emby.Plugin.Sse.dll && chown 1000:1000 /config/plugins/Emby.Plugin.Sse.dll && chmod 0644 /config/plugins/Emby.Plugin.Sse.dll'
 ```

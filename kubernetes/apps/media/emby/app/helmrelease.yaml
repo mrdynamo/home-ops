@@ -1,0 +1,140 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app emby
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+      ref:
+        tag: 5.4.0
+        digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/bjw-s-labs/helm-charts/\.github/workflows/chart-release-steps\.yaml@refs/heads/main$'
+  values:
+    controllers:
+      *app :
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/home-operations/emby
+              tag: 4.10.3.0@sha256:495b218cd125a5503af8754069b55d56df6474ba7749dc5980f2beeb512ffde5
+            env:
+              TZ: America/Chicago
+              DOTNET_SYSTEM_IO_DISABLEFILELOCKING: "true"
+            probes:
+              liveness: &probes
+                enabled: false
+                custom: true
+                spec:
+                  httpGet:
+                    path: /web/index.html
+                    port: &port 8096
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness: *probes
+              startup:
+                enabled: true
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 10
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 18m
+                memory: 1129Mi
+              limits:
+                memory: 1129Mi
+                gpu.intel.com/i915: 1 # Request portion of shared iGPU
+                # nvidia.com/gpu.shared: 1 # Request portion of shared GPU
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      priorityClassName: home-prod
+      # runtimeClassName: nvidia
+      # affinity:
+      #   nodeAffinity:
+      #     requiredDuringSchedulingIgnoredDuringExecution:
+      #       nodeSelectorTerms:
+      #         - matchExpressions:
+      #             - key: nvidia.com/gpu.count
+      #               operator: Gt
+      #               values: ["0"]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 192.168.30.111
+        externalTrafficPolicy: Cluster
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        annotations:
+          external-dns.kubernetes.io/cloudflare-proxied: "false"
+          gatus.home-operations.com/endpoint: |-
+            conditions: ["[STATUS] == any(200, 401, 530)"]
+        hostnames:
+          - "{{ .Release.Name }}.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: external-vps
+            namespace: kube-system
+            sectionName: https
+    persistence:
+      config:
+        existingClaim: "{{ .Release.Name }}"
+      # Artwork is regenerable, so it lives on the NAS instead of the backed-up PVC. The databases stay on the PVC.
+      artwork:
+        type: nfs
+        server: 192.168.30.51
+        path: /mnt/tank/media/metadata
+        advancedMounts:
+          emby:
+            app:
+              - path: /config/metadata
+                subPath: emby/metadata
+      media:
+        type: nfs
+        server: 192.168.30.51
+        path: /mnt/tank/media/plex
+        globalMounts:
+          - path: /media
+            readOnly: false
+      scripts:
+        type: configMap
+        name: *app
+        defaultMode: 0755
+        advancedMounts:
+          emby:
+            app:
+              - path: /config/scripts/recording-post-processor.sh
+                subPath: recording-post-processor.sh
+      cache:
+        type: emptyDir
+        globalMounts:
+          - path: /config/cache
+      tmp:
+        type: emptyDir
+      transcode:
+        type: emptyDir

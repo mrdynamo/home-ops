@@ -1,0 +1,109 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kometa
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+      ref:
+        tag: 5.4.0
+        digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/bjw-s-labs/helm-charts/\.github/workflows/chart-release-steps\.yaml@refs/heads/main$'
+  interval: 1h
+  values:
+    controllers:
+      kometa:
+        type: cronjob
+        cronjob:
+          ##
+          ##     For UTC Time - https://crontab.guru/
+          ##     CST: -6
+          ##     CDT: -5
+          ##
+          ##     0 11 * * * (UTC)     Daily at 5am or 6am
+          ##
+          schedule: 0 6 * * *
+          timeZone: &TZ America/Chicago
+          backoffLimit: 0
+          concurrencyPolicy: Forbid
+          successfulJobsHistory: 1
+          failedJobsHistory: 1
+          ttlSecondsAfterFinished: 86400
+        containers:
+          app:
+            image:
+              repository: docker.io/kometateam/kometa
+              tag: v2.5.5@sha256:864cec57d099c71a26a5a5ce2784d34d9b53874c91269c3a12df3949eab96562
+            env:
+              TZ: *TZ
+              ##### Targeted runs - Uncomment to activate
+              ## Run only testing libraries
+              # KOMETA_RUN_LIBRARIES: "pmm_mov|pmm_tv"
+              ## Run only collections on all libraries
+              # KOMETA_COLLECTIONS_ONLY: true
+              ## Run only overlays on all libraries
+              # KOMETA_OVERLAYS_ONLY: true
+              #####
+            envFrom:
+              - secretRef:
+                  name: "{{ .Release.Name }}-secret"
+            args: ["--read-only-config", "--width 200", "--run"]
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 669m
+                memory: 894Mi
+              limits:
+                memory: 894Mi
+        pod:
+          restartPolicy: Never
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+    persistence:
+      config:
+        existingClaim: "{{ .Release.Name }}"
+      media:
+        type: nfs
+        server: 192.168.30.51
+        path: /mnt/tank/media/plex
+        globalMounts:
+          - path: /config/assets
+            subPath: assets
+          - path: /config/logs
+            subPath: kometa/logs
+          - path: /config/reports
+            subPath: kometa/reports
+      configmap:
+        type: configMap
+        name: kometa
+        advancedMounts:
+          kometa:
+            app:
+              - path: /config/config.yml
+                subPath: config.yml
+              - path: /config/movies.yaml
+                subPath: movies.yaml
+              - path: /config/tv.yaml
+                subPath: tv.yaml
+              - path: /config/remove-overlays.yaml
+                subPath: remove-overlays.yaml
+      tmp:
+        type: emptyDir
