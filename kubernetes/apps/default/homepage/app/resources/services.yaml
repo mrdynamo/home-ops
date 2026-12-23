@@ -115,7 +115,7 @@
     - Lite LLM:
         href: https://litellm.${INTERNAL_SECRET_DOMAIN}/
         description: LLM model usage tracking
-        icon: litellm.svg
+        icon: sh-litellm.svg
         namespace: ai
         app: litellm
     - SearXNG:
@@ -151,7 +151,7 @@
     - Invoice Ninja:
         href: https://invoice.${INTERNAL_SECRET_DOMAIN}/
         description: Self-hosted invoicing solution
-        icon: invoiceninja.svg
+        icon: invoice-ninja.svg
         namespace: default
         app: invoiceninja
     - Twitch Points:
@@ -227,8 +227,8 @@
         icon: google-cloud-platform.svg
     - KGuardian:
         href: https://kguardian.${INTERNAL_SECRET_DOMAIN}/
-        description: Kubernetes neetwork security dashboard
-        icon: kguardian.svg
+        description: Kubernetes network security dashboard
+        icon: https://raw.githubusercontent.com/kguardian-dev/kguardian/refs/heads/main/frontend/public/favicon.svg
         namespace: kguardian
         app: kguardian
 
@@ -357,7 +357,7 @@
         - EPG Matcharr:
             href: https://epg-matcharr.${INTERNAL_SECRET_DOMAIN}/
             description: EPG matching for Dispatcharr
-            # icon: https://raw.githubusercontent.com/bjw-s-labs/epg-matcharr/refs/heads/main/frontend/public/logo.svg
+            icon: dispatcharr.svg
             namespace: media
             app: epg-matcharr
         - Channel Identifiarr:
