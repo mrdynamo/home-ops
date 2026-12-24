@@ -11,13 +11,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# If the user requests fetching krr.json from the 'krr' PVC in the default
+# If the user requests fetching krr.json from the 'krr' PVC in the observability
 # namespace, either pass `--from-pvc`/`--krr-from-pvc` or set
 # `--krr-json pvc://<claimName>`. If `--krr-json` is omitted entirely we
 # will NOT fetch automatically (explicit flag is safer).
 FETCH_KRR=0
 KRR_PVC_NAME="krr"
-KRR_PVC_NS="default"
+KRR_PVC_NS="observability"
 LOCAL_KRR=""
 
 # Build a new argv array while detecting special flags/values
