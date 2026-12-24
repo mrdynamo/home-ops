@@ -8,7 +8,7 @@ Most apps live in the `default` namespace. This plan splits them into namespaces
 |--------------|--------------------------------------------------------------------|---------------------------------|------------------------------------------------------|
 | `downloads`  | Media acquisition: indexers, *arr apps, download clients, helpers  | Internal gateway, except Shelfmark | Container hardening baseline                       |
 | `media`      | Media servers and the tools that manage or report on them          | External where users need it    | Container hardening baseline                         |
-| `selfhosted` | Important or private apps: documents, finance, personal history    | Internal gateway only           | Baseline, plus default-deny network policy and PSA (see below) |
+| `selfhosted` | Important or private apps: documents, finance, personal history    | Internal or external, per app   | Baseline, plus default-deny network policy and PSA (see below) |
 | `default`    | Generic apps that are neither media nor private                    | Either                          | Container hardening baseline                         |
 
 ## Proposed app placement
@@ -25,16 +25,19 @@ Judgment calls are marked with a question mark. Apps listed as tools live inside
 - calibre, calibre-web-automated, goodreads-cookie-refresher (moved, see [Status](#status))
 - dispatcharr, enhanced-channel-manager, teamarr, swaparr and the disabled Live TV tools (moved, see [Status](#status))
 
-**selfhosted**
-- invoiceninja (finance), paperless with paperless-gpt, tika, gotenberg and the disabled paperless-ai (documents)
-- atuin (shell history), syncthing (files), open-webui (AI conversations)
-- karakeep (bookmarks), lubelogger (vehicle records), your-spotify (listening history)
-- twitchpoints? (stores account session cookies)
-- mealie? (household data, currently on the external gateway)
+**selfhosted**, in two moves:
+- documents: paperless with paperless-gpt, tika, gotenberg and the disabled paperless-ai, invoiceninja (finance), stirling-pdf (handles the same documents)
+- personal: atuin (shell history), syncthing (files), karakeep (bookmarks), lubelogger (vehicle records), mealie (household data)
+- your-spotify? (listening history, not very sensitive, so `default` works too)
 
-**default**
-- homepage, stirling-pdf, krr, truenas-cert
-- minecraft? (Agones is configured to watch `default` and `shulker-system`, so a move needs that list updated)
+**Other existing namespaces**
+- `ai`: open-webui, next to LiteLLM and SearXNG, which it already calls. Its conversations make `ai` a private-data namespace, so it gets the same network policy as `selfhosted`
+- `storage`: truenas-cert (pushes the cluster's certificate to the NAS; moved, see [Status](#status))
+- `observability`: krr (resource recommendations from Prometheus; moved, see [Status](#status))
+
+**default** (whatever fits nowhere else)
+- homepage, twitchpoints
+- minecraft, later, with its move into the cluster (Agones is configured to watch `default` and `shulker-system`, so a move needs that list updated)
 
 ## Container hardening baseline (all namespaces)
 
@@ -56,7 +59,7 @@ These are proposals, not yet applied.
 
 - **Pod Security Admission:** label the namespace `enforce: baseline` and `warn`/`audit: restricted`. `restricted` rejects inline `nfs` volumes, so enforcing it needs NFS mounted through a PersistentVolume and PVC instead.
 - **Network policy:** a default-deny `CiliumNetworkPolicy` for ingress, then explicit allows from the internal gateway, from the same namespace and from Prometheus. Restrict egress per app once kguardian has a traffic baseline. Pod traffic leaves the node masqueraded as the node IP, so UniFi firewall rules can't tell namespaces apart. This has to be enforced in Cilium.
-- **Exposure:** routes on the `internal` gateway only. karakeep, mealie and your-spotify use the `external` gateway today, so decide per app before moving them.
+- **Exposure:** per app. karakeep, mealie and your-spotify stay on the `external` gateway. A namespace network policy can't separate the two gateways anyway: Envoy reaches the pods with the same Cilium `ingress` identity for both, so exposure is controlled by which gateway a route attaches to.
 - **Secrets:** the `onepassword` ClusterSecretStore serves every namespace. Consider a separate vault and a SecretStore that only `selfhosted` can use.
 
 ## Moving an app: checklist
@@ -103,3 +106,4 @@ What doesn't need changing: the `external` gateway's `https` listener accepts ro
 | 2026-12-22 | Dispatcharr, Enhanced Channel Manager, Teamarr and Swaparr moved from `default`, with the 8 disabled Live TV tools; each tool split out of Dispatcharr's `tools/`. PVCs resized: Dispatcharr 2Gi → 1536Mi, ECM 20Gi → 3Gi, Teamarr 6Gi → 3Gi. |
 | 2026-12-22 | The 8 disabled Live TV tools enabled once: the four with a volume (channel-identifiarr, classic4kast, epg-matcharr, streamflow) restored from their `default` snapshots and backed up from `media`, all eight hardened, then disabled again. classic4kast's PVC grown 1Gi → 1536Mi (restored data 763 MiB). |
 | 2026-12-23 | Plex, Emby, Tautulli, Tracearr, Kometa, Maintainerr, Seerr and Wizarr moved from `default`; ImageMaid and NeXroll split out of Plex's `tools/`. Plex and Emby artwork stays on NFS (`tank/media/metadata`), so the `artwork-sync` init containers are gone. Kometa's artwork moves there too: its original-poster backups (`kometa/overlays`, 3.1 GiB) off the PVC and its asset folders (`kometa/assets`) out of the library export. Emby's logs (about 1 GB a day) move off its PVC to the library export (`emby/logs`). PVCs resized: Plex 18Gi → 4Gi, Emby 12Gi → 3Gi, Kometa 6Gi → 512Mi, Tautulli 4Gi → 2Gi (image cache → `emptyDir`), Maintainerr and Seerr 1Gi → 256Mi, Wizarr 1Gi → 512Mi, NeXroll 1Gi → 256Mi. |
+| 2026-12-24 | truenas-cert moved from `default` to `storage`, krr to `observability`. Both CronJobs hardened (seccomp `RuntimeDefault`; krr now runs as non-root with a read-only root filesystem and a 384Mi memory limit). krr's PVC shrunk 1Gi → 256Mi. |

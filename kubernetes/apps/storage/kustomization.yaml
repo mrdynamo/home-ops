@@ -13,5 +13,6 @@ resources:
   - ./longhorn-pdb-pruner/ks.yaml
   - ./openebs/ks.yaml
   - ./snapshot-controller/ks.yaml
+  - ./truenas-cert/ks.yaml
   - ./volsync/ks.yaml
   - ./volsync-restore-cleanup/ks.yaml
