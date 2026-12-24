@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/0xERR0R/blocky/v0.38.0/docs/config.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/0xERR0R/blocky/v0.39.0/docs/config.schema.json
 #
 # Blocky config, public part. Blocky reads every YAML file in /app/config and
 # merges them in name order (maps merge key by key, lists are replaced):
