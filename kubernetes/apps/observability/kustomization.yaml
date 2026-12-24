@@ -15,6 +15,7 @@ resources:
   - ./headlamp/ks.yaml
   - ./intel-gpu-exporter/ks.yaml
   - ./kromgo/ks.yaml
+  - ./krr/ks.yaml
   - ./kube-prometheus-stack/ks.yaml
   - ./node-forensics/ks.yaml
   - ./prometheus-adapter/ks.yaml

@@ -11,7 +11,6 @@ resources:
   - ./homepage/ks.yaml
   - ./invoiceninja/ks.yaml
   - ./karakeep/ks.yaml
-  - ./krr/ks.yaml
   - ./lubelogger/ks.yaml
   - ./mealie/ks.yaml
   - ./minecraft/ks.yaml
@@ -19,6 +18,5 @@ resources:
   - ./paperless/ks.yaml
   - ./stirling-pdf/ks.yaml
   - ./syncthing/ks.yaml
-  - ./truenas-cert/ks.yaml
   - ./twitchpoints/ks.yaml
   - ./your-spotify/ks.yaml

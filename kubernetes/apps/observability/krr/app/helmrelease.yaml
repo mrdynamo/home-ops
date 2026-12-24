@@ -56,13 +56,38 @@ spec:
               - json
               - --fileoutput
               - /data/krr.json
+            env:
+              HOME: /tmp
+              PYTHONDONTWRITEBYTECODE: "1"
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 100m
+                memory: 384Mi
+              limits:
+                memory: 384Mi
 
     defaultPodOptions:
+      # krr reads workloads, HPAs and nodes from the API (ClusterRole below).
       automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
 
     persistence:
       data:
         existingClaim: "{{ .Release.Name }}"
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
       # configmap:
       #   type: configMap
       #   name: *app
