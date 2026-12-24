@@ -56,7 +56,7 @@ spec:
   metadata:
     labels:
       app.kubernetes.io/instance: ${APP}
-  image: ghcr.io/renovatebot/renovate:45.50.0@sha256:6ffb72c152b7545dc6f50d80ee2fcdf0198fe41da487114097ffffe5e4bb8c07
+  image: ghcr.io/renovatebot/renovate:45.50.1@sha256:80fc800d7b00b3e21a9af555d13e355576ff64ad6987e54eb195a65d4815e9a0
   parallelism: 5
   resources:
     requests:
