@@ -63,7 +63,7 @@ spec:
               # >= 1.114.0 needs `price_subscriptions_at_api_rates: true` in
               # config.yaml, or Claude subscription usage is recorded at $0.
               # https://togithub.com/BerriAI/litellm/pull/56313
-              tag: 1.114.2@sha256:bbd6a42197374609fba9da8ca2e4a48d96cae2c60662d94ecd4627fe3481bec3
+              tag: 1.115.1@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110
             args:
               - --config=/app/config.yaml
             env:
