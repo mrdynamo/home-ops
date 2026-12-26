@@ -3,7 +3,9 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: &app litellm
+  # ${APP}, not the literal name: *app keys must merge with the components' ${APP} keys before Flux
+  # substitutes them (see components/database/patch)
+  name: &app ${APP}
 spec:
   timeout: 10m
   interval: 1h
@@ -234,6 +236,21 @@ spec:
               - path: /var/run/secrets/prisma
             app:
               - path: /var/run/secrets/prisma
+      # The components mount the certs into the app container only: gen-prisma-cert converts the client
+      # cert, and prune-prompts connects with DATABASE_URL (client cert plus root-ca)
+      postgres-certs:
+        advancedMounts:
+          *app :
+            gen-prisma-cert:
+              - path: /var/run/secrets/postgresql
+          prune-prompts:
+            app:
+              - path: /var/run/secrets/postgresql
+      root-ca:
+        advancedMounts:
+          prune-prompts:
+            app:
+              - path: /var/run/secrets/root-ca
       github-copilot:
         type: secret
         name: "{{ .Release.Name }}-secret"

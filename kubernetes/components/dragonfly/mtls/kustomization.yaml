@@ -13,6 +13,12 @@
 # redis-py query parameters (ssl_*), which is what paperless (Celery) reads.
 # Apps that take discrete settings (dispatcharr, litellm) set their own env
 # from the same paths.
+#
+# The client cert mounts only into the `app` container of the ${APP}
+# controller. Other containers add their own advancedMounts in the app's
+# values: see components/database/patch for the rule (under the ${APP}
+# controller itself, the HelmRelease must anchor its name as
+# `name: &app ${APP}`).
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 components:
@@ -60,8 +66,10 @@ patches:
           persistence:
             dragonfly-certs:
               type: custom
-              globalMounts:
-                - path: /var/run/secrets/dragonfly
+              advancedMounts:
+                ${APP}:
+                  app:
+                    - path: /var/run/secrets/dragonfly
               volumeSpec:
                 csi:
                   driver: csi.cert-manager.io

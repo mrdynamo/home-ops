@@ -11,6 +11,11 @@
 # rediss://. Node clients also need NODE_EXTRA_CA_CERTS pointing at the root-ca
 # file; that stays per app.
 #
+# root-ca mounts only into the `app` container of the ${APP} controller. Other
+# containers add their own advancedMounts in the app's values: see
+# components/database/patch for the rule (under the ${APP} controller itself,
+# the HelmRelease must anchor its name as `name: &app ${APP}`).
+#
 # The admin port (9999: probes, operator, metrics) stays plaintext.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
@@ -59,8 +64,10 @@ patches:
             root-ca:
               type: configMap
               name: root-ca
-              globalMounts:
-                - path: /var/run/secrets/root-ca
+              advancedMounts:
+                ${APP}:
+                  app:
+                    - path: /var/run/secrets/root-ca
 replacements:
   # Guard: a no-op copy that fails the build ("nothing selected by Dragonfly")
   # when this component is listed before the one that creates the instance,

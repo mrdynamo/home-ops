@@ -3,7 +3,9 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: &app gatus
+  # ${APP}, not the literal name: *app keys must merge with the components' ${APP} keys before Flux
+  # substitutes them (see components/database/patch)
+  name: &app ${APP}
 spec:
   chart:
     kind: OCIRepository
@@ -178,6 +180,18 @@ spec:
     serviceAccount:
       *app : {}
     persistence:
+      # copy-pg-certs copies the client cert and root-ca into cert-runtime for the app; the components
+      # mount them into the app container only
+      postgres-certs:
+        advancedMounts:
+          *app :
+            copy-pg-certs:
+              - path: /var/run/secrets/postgresql
+      root-ca:
+        advancedMounts:
+          *app :
+            copy-pg-certs:
+              - path: /var/run/secrets/root-ca
       cert-runtime:
         type: custom
         globalMounts:

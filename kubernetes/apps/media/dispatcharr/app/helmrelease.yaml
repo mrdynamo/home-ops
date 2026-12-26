@@ -3,7 +3,9 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: &app dispatcharr
+  # ${APP}, not the literal name: *app keys must merge with the components' ${APP} keys before Flux
+  # substitutes them (see components/database/patch)
+  name: &app ${APP}
 spec:
   interval: 1h
   chart:
@@ -307,6 +309,29 @@ spec:
               - action: labeldrop
                 regex: "endpoint|instance|job|namespace|pod|service"
     persistence:
+      # The components mount the certs into the app container only: celery shares its env, and the
+      # backup connects to Postgres (it never talks to Dragonfly)
+      postgres-certs:
+        advancedMounts:
+          *app :
+            celery:
+              - path: /var/run/secrets/postgresql
+          backup:
+            app:
+              - path: /var/run/secrets/postgresql
+      root-ca:
+        advancedMounts:
+          *app :
+            celery:
+              - path: /var/run/secrets/root-ca
+          backup:
+            app:
+              - path: /var/run/secrets/root-ca
+      dragonfly-certs:
+        advancedMounts:
+          *app :
+            celery:
+              - path: /var/run/secrets/dragonfly
       config:
         existingClaim: "{{ .Release.Name }}"
         globalMounts:
