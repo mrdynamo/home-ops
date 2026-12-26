@@ -1,0 +1,237 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app norish
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+      ref:
+        tag: 5.4.0
+        digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/bjw-s-labs/helm-charts/\.github/workflows/chart-release-steps\.yaml@refs/heads/main$'
+  values:
+    controllers:
+      *app :
+        annotations:
+          reloader.stakater.com/auto: "true"
+        pod:
+          # The admin UI lists Anthropic models from api.anthropic.com with the configured key, which is the
+          # LiteLLM key here: resolve it locally so the key never leaves the cluster (requests use LiteLLM)
+          hostAliases:
+            - ip: 127.0.0.1
+              hostnames:
+                - api.anthropic.com
+        containers:
+          app:
+            # Only published on docker.io (no ghcr.io package)
+            image:
+              repository: docker.io/norishapp/norish
+              tag: v0.28.0-beta@sha256:ad4fe4dce32c028353563adcdf1933814bada0596d5cbde7c01bae1466497d8c
+            env:
+              TZ: America/Chicago
+              AUTH_URL: "https://recipes.${SECRET_DOMAIN}"
+              # Sign-in is rate-limited per client IP: trust the gateway's pod-range ingress IPs, the node
+              # InternalIPs it sometimes connects from, and the VPS site-to-site range
+              TRUSTED_PROXIES: 10.42.0.0/16,192.168.30.21,192.168.30.22,192.168.30.23,192.168.30.24,192.168.30.25,192.168.30.26,10.0.0.0/16
+              DATABASE_URL:
+                valueFrom:
+                  secretKeyRef:
+                    name: "{{ .Release.Name }}-postgres"
+                    key: url
+              VALKEY_URL:
+                valueFrom:
+                  secretKeyRef:
+                    name: "{{ .Release.Name }}-dragonfly-secret"
+                    key: url
+              # trust cluster-ca for the rediss:// server cert (components/dragonfly/tls)
+              NODE_EXTRA_CA_CERTS: /var/run/secrets/root-ca/ca.crt
+              # Seeds Settings => Admin => Page renderers on the first start only; change it there afterwards
+              OBSCURA_ENDPOINT: "ws://{{ .Release.Name }}-obscura.{{ .Release.Namespace }}.svc.cluster.local:9222"
+              ## SSO Configuration
+              OIDC_NAME: authentik
+              OIDC_ISSUER: "https://auth.${SECRET_DOMAIN}/application/o/{{ .Release.Name }}/"
+              OIDC_WELLKNOWN: "https://auth.${SECRET_DOMAIN}/application/o/{{ .Release.Name }}/.well-known/openid-configuration"
+              PASSWORD_AUTH_ENABLED: "false"
+              ## LLM Configuration
+              # The AI_*, VIDEO_* and TRANSCRIPTION_* values seed Settings => Admin => AI & processing on the first
+              # start only; change them there afterwards. The vision model, image generation and the decision
+              # model exist only in that UI (one model serves text and photos until a vision model is set).
+              AI_ENABLED: "true"
+              # Seeded with Ollama's qwen3-vl:30b (honours json_schema), then switched in the admin UI to provider
+              # Anthropic, model minimax-m4 (env only takes openai/ollama/lm-studio/generic-openai). MiniMax's
+              # OpenAI-compatible API ignores json_schema and answers in prose; the Anthropic provider asks for
+              # structured answers as a forced tool call, which MiniMax honours (photos too).
+              AI_PROVIDER: generic-openai
+              AI_ENDPOINT: &litellm-url http://litellm.ai.svc.cluster.local:4000/v1
+              AI_MODEL: qwen3-vl:30b
+              # Norish's Anthropic provider ignores the endpoint setting; the AI SDK reads this instead (env only,
+              # every start), so Anthropic requests go to LiteLLM's /v1/messages (minimax-m4, never -openai)
+              ANTHROPIC_BASE_URL: *litellm-url
+              # DEFAULT: 10000; reasoning tokens count against it
+              AI_MAX_TOKENS: 16000
+              # DEFAULT: 10; the docs advise lowering it for self-hosted models (env only, change any time)
+              INGREDIENT_REVIEW_CONCURRENCY: 2
+              # Video links: captions + description first (YouTube), then the audio transcript
+              VIDEO_PARSING_ENABLED: "true"
+              # DEFAULT: 120
+              VIDEO_MAX_LENGTH_SECONDS: 900
+              # No OpenAI-style speech-to-text endpoint yet (Ollama's gemma4 audio is broken on 0.40.x);
+              # set a provider in the admin UI once one exists
+              TRANSCRIPTION_PROVIDER: disabled
+            envFrom:
+              - secretRef:
+                  name: "{{ .Release.Name }}-secret"
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health/live
+                    port: &port 3000
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health/ready
+                    port: *port
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              # The first start runs every database migration before the server listens
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health/live
+                    port: *port
+                  failureThreshold: 30
+                  periodSeconds: 10
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 20m
+                memory: 768Mi
+              limits:
+                memory: 768Mi
+      obscura:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            # Norish's stealth build of Obscura, a headless browser for URL imports (docker/obscura in the Norish
+            # repo). Only published on docker.io; bump it when a Norish release note names a new tag.
+            image:
+              repository: docker.io/norishapp/obscura
+              tag: 0.2.7-norish.1@sha256:0d4af74d4984688d071a4a2ccb12bf0292790707da1c10bdb51e85754e15b702
+            env:
+              # The UID has no passwd entry in the distroless image
+              HOME: /tmp
+              # Obscura only listens beyond loopback with a token of at least 32 bytes; norish sends the same one
+              OBSCURA_CDP_TOKEN:
+                valueFrom:
+                  secretKeyRef:
+                    name: "{{ .Release.Name }}-secret"
+                    key: OBSCURA_CDP_TOKEN
+            probes:
+              liveness: &obscura-probes
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: &obscura-port 9222
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness: *obscura-probes
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 10m
+                memory: 384Mi
+              limits:
+                memory: 384Mi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      # Started as 1000 directly, the entrypoint skips its root-only chown of the uploads folder
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+    service:
+      *app :
+        controller: *app
+        ports:
+          http:
+            port: *port
+      obscura:
+        controller: obscura
+        ports:
+          http:
+            port: *obscura-port
+    route:
+      app:
+        hostnames:
+          - "recipes.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: external
+            namespace: kube-system
+            sectionName: https
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *port
+    persistence:
+      # Recipe images, saved recipe videos (in the same per-recipe folders, so they can't be split onto another
+      # volume) and video downloads in progress (video-temp). Everything Norish keeps on disk, so there is no
+      # PVC; the database is CNPG's. The dataset has no snapshot task yet, so uploads have no backup. The export
+      # squashes every client to the dataset owner (sa_norish). MASTER_KEY is pinned in the Secret, so no key
+      # file lands in <uploads>/.norish
+      uploads:
+        type: nfs
+        server: 192.168.30.51
+        path: /mnt/tank/services/norish
+        advancedMounts:
+          *app :
+            app:
+              - path: /app/uploads
+      # Next.js image cache, and $HOME of the node user (yt-dlp and the parser cache there)
+      cache:
+        type: emptyDir
+        advancedMounts:
+          *app :
+            app:
+              - path: /app/apps/web/.next/cache
+                subPath: next
+              - path: /home/node
+                subPath: home
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

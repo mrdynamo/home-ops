@@ -29,6 +29,7 @@ Judgment calls are marked with a question mark. Apps listed as tools live inside
 - documents: paperless with paperless-gpt, tika, gotenberg and the disabled paperless-ai, invoiceninja (finance), stirling-pdf (handles the same documents)
 - personal: atuin (shell history), syncthing (files), karakeep (bookmarks), lubelogger (vehicle records), mealie (household data)
 - your-spotify? (listening history, not very sensitive, so `default` works too)
+- new, no move: norish (household data, Mealie's intended replacement) is the first app deployed into `selfhosted`, and its change creates the namespace. Its page-rendering browser (Obscura) is a second controller in the same release; the component cert mounts stay on the norish container, and a network policy limits who can reach the browser and what it can reach
 
 **Other existing namespaces**
 - `ai`: open-webui, next to LiteLLM and SearXNG, which it already calls. Its conversations make `ai` a private-data namespace, so it gets the same network policy as `selfhosted`
@@ -59,7 +60,7 @@ These are proposals, not yet applied.
 
 - **Pod Security Admission:** label the namespace `enforce: baseline` and `warn`/`audit: restricted`. `restricted` rejects inline `nfs` volumes, so enforcing it needs NFS mounted through a PersistentVolume and PVC instead.
 - **Network policy:** a default-deny `CiliumNetworkPolicy` for ingress, then explicit allows from the internal gateway, from the same namespace and from Prometheus. Restrict egress per app once kguardian has a traffic baseline. Pod traffic leaves the node masqueraded as the node IP, so UniFi firewall rules can't tell namespaces apart. This has to be enforced in Cilium.
-- **Exposure:** per app. karakeep, mealie and your-spotify stay on the `external` gateway. A namespace network policy can't separate the two gateways anyway: Envoy reaches the pods with the same Cilium `ingress` identity for both, so exposure is controlled by which gateway a route attaches to.
+- **Exposure:** per app. karakeep, norish and your-spotify are on the `external` gateway (norish took over `recipes.${SECRET_DOMAIN}` from mealie, which moved to the `internal` gateway). A namespace network policy can't separate the two gateways anyway: Envoy reaches the pods with the same Cilium `ingress` identity for both, so exposure is controlled by which gateway a route attaches to.
 - **Secrets:** the `onepassword` ClusterSecretStore serves every namespace. Consider a separate vault and a SecretStore that only `selfhosted` can use.
 
 ## Moving an app: checklist

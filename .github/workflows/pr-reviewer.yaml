@@ -253,7 +253,7 @@ jobs:
             docs.goauthentik.io,docs.litellm.ai,docs.renovatebot.com,
             docs.openwebui.com,docs.searxng.org,
             wiki.servarr.com,trash-guides.info,docs.paperless-ngx.com,
-            docs.mealie.io,docs.karakeep.app,gatus.io,
+            docs.mealie.io,docs.norish.dev,docs.karakeep.app,gatus.io,
             forums.plex.tv,plex.tv,
             developer.1password.com,developers.cloudflare.com
           # Turns on the native-loop web_search tool via the in-cluster

@@ -92,6 +92,31 @@
       versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(-r(?<build>\\d+))?$",
     },
     {
+      // Handle Norish tags (e.g. v0.28.0-beta)
+      // Release candidates share the repository as 0.29.0-rc.12 and rc-v0.28.0-beta; neither matches,
+      // so only releases are proposed. The optional -beta keeps matching once Norish drops the suffix.
+      // https://docs.renovatebot.com/modules/versioning/regex/
+      matchDatasources: [
+        "docker"
+      ],
+      matchPackageNames: [
+        "docker.io/norishapp/norish"
+      ],
+      versioning: "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(-beta)?$",
+    },
+    {
+      // Handle Norish's Obscura tags (e.g. 0.2.7-norish.1)
+      // The upstream Obscura version plus Norish's own build number; latest never matches.
+      // https://docs.renovatebot.com/modules/versioning/regex/
+      matchDatasources: [
+        "docker"
+      ],
+      matchPackageNames: [
+        "docker.io/norishapp/obscura"
+      ],
+      versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-norish\\.(?<build>\\d+)$",
+    },
+    {
       // Handle Apache Tika tags (e.g. 3.3.3.0-full and 4.2.0-full)
       // Tika moved from four-part (3.3.3.0) to three-part (4.0.0) versions. Renovate's default
       // docker versioning only considers tags with the same number of version segments, so it

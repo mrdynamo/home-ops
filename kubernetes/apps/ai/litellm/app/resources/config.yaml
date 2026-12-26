@@ -352,6 +352,35 @@ model_list:
       model: minimax/MiniMax-M3.1-Flash
     model_info: *minimax-m31-flash_model_info
 
+  - model_name: minimax-m4
+    litellm_params:
+      <<: *minimax_litellm_params
+      model: minimax/MiniMax-M4
+    model_info: &minimax-m4_model_info
+      <<: *minimax_model_info
+      # On the M Plan, M4 counts only against the weekly limit (no 5-hour limit).
+      # MiniMax's pricing page lists one rate and no cache-write price (see M3),
+      # and no context limits: 1M input is from third-party listings, and the
+      # output cap is kept at the M3 value until MiniMax documents one.
+      input_cost_per_token: 0.0000008
+      output_cost_per_token: 0.0000031
+      cache_creation_input_token_cost: 0.0000008
+      cache_read_input_token_cost: 0.00000005
+      max_input_tokens: 1000000
+      max_output_tokens: 131072
+      max_tokens: 131072
+      supports_tool_choice: true
+      supports_reasoning: true
+      supports_vision: true
+      supports_prompt_caching: true
+      supports_computer_use: true
+
+  - model_name: minimax-m4-openai
+    litellm_params:
+      <<: *minimax_openai_litellm_params
+      model: minimax/MiniMax-M4
+    model_info: *minimax-m4_model_info
+
   #########################
   # Anthropic Plan Models #
   #########################

@@ -106,6 +106,12 @@
         icon: karakeep.svg
         namespace: default # The kubernetes namespace the app resides in
         app: karakeep # The name of the deployed app
+    - Norish:
+        href: https://recipes.${SECRET_DOMAIN}/
+        description: Recipe management
+        icon: sh-norish.svg
+        namespace: selfhosted
+        app: norish
     - Open WebUI:
         href: https://open-webui.${INTERNAL_SECRET_DOMAIN}/
         description: Self-hosted AI web interface
