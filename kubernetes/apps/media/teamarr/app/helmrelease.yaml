@@ -25,7 +25,7 @@ spec:
           app:
             image:
               repository: ghcr.io/pharaoh-labs/teamarr
-              tag: 2.29.0@sha256:a154fcad1a881b6872220c943be1a5dcd315cbcf324c1ef9edaf806ceacc83f9
+              tag: 2.30.0@sha256:cc7a981ea8f9da35aa8ef5bf750905f48b1167671663d203745d9f7c96fe56a9
             env:
               TZ: America/Chicago
               PORT: &port 9195
