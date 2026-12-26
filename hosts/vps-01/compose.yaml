@@ -117,6 +117,16 @@ configs:
               !(lower(req.Header.Get('Accept')) contains 'text/html')
             apply:
               - ExemptFromChallenge("not-a-page-load")
+          # Private source addresses: clients on the home and site-to-site networks, which includes the
+          # NPMplus admin UI on port 81. Its CSP (default-src 'none'; sandbox) blocks the challenge page's
+          # script, so the challenge there can never be solved. Docker's DNAT for the published ports
+          # keeps the client's address, so internet clients always arrive with their public address.
+          # The AppSec rules still apply to these clients.
+          - filter: >-
+              IpInRange(req.RemoteAddr, '10.0.0.0/8') || IpInRange(req.RemoteAddr, '172.16.0.0/12') ||
+              IpInRange(req.RemoteAddr, '192.168.0.0/16') || IpInRange(req.RemoteAddr, '127.0.0.0/8')
+            apply:
+              - ExemptFromChallenge("private-network")
           # Xtream Codes, M3U, EPG and HDHomeRun endpoints (Dispatcharr), in case a player
           # sends a browser-like Accept header.
           - filter: >-
