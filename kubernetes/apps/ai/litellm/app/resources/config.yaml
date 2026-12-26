@@ -278,8 +278,10 @@ model_list:
       api_key: none
       order: 1
       # Fail over quickly when the desktop is asleep: the GPU transcribes a
-      # 15-minute video in well under this.
+      # 15-minute video in well under this. The OpenAI client otherwise tries
+      # twice more on a connect timeout, so an offline desktop would cost 180 s.
       timeout: 60
+      max_retries: 0
     model_info: &whisper_model_info
       litellm_provider: openai
       mode: audio_transcription
