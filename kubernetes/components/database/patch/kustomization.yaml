@@ -4,6 +4,17 @@ apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 # merge schedulingGates by name instead of replacing the list, so gates from
 # components/database and components/dragonfly both survive (see the schema)
+#
+# The cert volumes mount only into the `app` container of the controller named
+# ${APP}, so other controllers in the release (gotenberg, tika, a headless
+# browser) don't get the client certificate. Any other container that needs
+# them gets its own advancedMounts entry in the app's values, with the same
+# path. For a container under the ${APP} controller itself, the HelmRelease
+# must anchor its name as `name: &app ${APP}` and use `*app :` as the key:
+# kustomize merges this patch before Flux substitutes ${APP}, so a key that is
+# already the literal app name ends up as a second key of the same name after
+# substitution, and one of the two is silently dropped. Example:
+# ai/litellm/app/helmrelease.yaml (gen-prisma-cert).
 openapi:
   path: helmrelease-schema.json
 patches:
@@ -51,12 +62,16 @@ patches:
             root-ca:
               type: configMap
               name: root-ca
-              globalMounts:
-                - path: /var/run/secrets/root-ca
+              advancedMounts:
+                ${APP}:
+                  app:
+                    - path: /var/run/secrets/root-ca
             postgres-certs:
               type: custom
-              globalMounts:
-                - path: /var/run/secrets/postgresql
+              advancedMounts:
+                ${APP}:
+                  app:
+                    - path: /var/run/secrets/postgresql
               volumeSpec:
                 csi:
                   driver: csi.cert-manager.io
