@@ -127,12 +127,14 @@ spec:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: {drop: ["ALL"]}
+            # Video imports re-encode HEVC and VP9 sources to H.264 with ffmpeg in this container: 761 MiB peak
+            # for a 1080x1920 TikTok, on top of Norish's own ~360 MiB. At 768Mi the import was OOM-killed.
             resources:
               requests:
                 cpu: 20m
-                memory: 768Mi
+                memory: 1536Mi
               limits:
-                memory: 768Mi
+                memory: 1536Mi
       obscura:
         annotations:
           reloader.stakater.com/auto: "true"
