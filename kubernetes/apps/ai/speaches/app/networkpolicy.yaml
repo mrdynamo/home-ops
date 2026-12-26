@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/networking.k8s.io/networkpolicy_v1.json
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: speaches
+spec:
+  # Speaches has no auth: only LiteLLM may call it. Egress stays open for the
+  # model download from Hugging Face.
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: speaches
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: litellm
+              app.kubernetes.io/controller: litellm
+      ports:
+        - port: 8000
+          protocol: TCP
