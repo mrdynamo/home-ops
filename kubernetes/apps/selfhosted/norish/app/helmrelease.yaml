@@ -233,6 +233,16 @@ spec:
                 subPath: next
               - path: /home/node
                 subPath: home
+      # yt-dlp's system config: a format that skips TikTok's music-only track (see resources/yt-dlp.conf)
+      yt-dlp:
+        type: configMap
+        name: *app
+        advancedMounts:
+          *app :
+            app:
+              - path: /etc/yt-dlp.conf
+                subPath: yt-dlp.conf
+                readOnly: true
       tmp:
         type: emptyDir
         globalMounts:
