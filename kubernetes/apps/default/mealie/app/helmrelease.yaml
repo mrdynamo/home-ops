@@ -32,7 +32,7 @@ spec:
               TZ: America/Chicago
               PUID: 1000
               PGID: 1000
-              BASE_URL: "recipes.${SECRET_DOMAIN}"
+              BASE_URL: "https://mealie.${INTERNAL_SECRET_DOMAIN}"
               DEFAULT_GROUP: Home
               SMTP_FROM_NAME: Mealie
             envFrom:
@@ -55,13 +55,13 @@ spec:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: {drop: ["ALL"]}
+            # 274Mi idle; a 329Mi limit got the container OOMKilled while building a backup zip
             resources:
               requests:
                 cpu: 10m
-                memory: 329Mi
+                memory: 768Mi
               limits:
-                cpu: 1000m
-                memory: 329Mi
+                memory: 768Mi
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
@@ -77,9 +77,9 @@ spec:
     route:
       app:
         hostnames:
-          - "recipes.${SECRET_DOMAIN}"
+          - "{{ .Release.Name }}.${INTERNAL_SECRET_DOMAIN}"
         parentRefs:
-          - name: external
+          - name: internal
             namespace: kube-system
             sectionName: https
     persistence:

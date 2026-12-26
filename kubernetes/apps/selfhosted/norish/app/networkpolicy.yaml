@@ -1,0 +1,52 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/networking.k8s.io/networkpolicy_v1.json
+# Anything that reaches the CDP port can drive the browser (the token is the only other layer), so only the
+# norish controller's pods may connect. Egress is DNS plus public addresses: the browser fetches untrusted
+# recipe pages, and without this Obscura's own private-address block would be all that keeps those page loads
+# off the LAN. In Cilium, CIDR rules never match cluster pods or nodes, so this also keeps the browser away
+# from the release's Postgres and Dragonfly, whose policies admit the whole release by its instance label; the
+# except list keeps out the rest of the private ranges.
+# Written from the design (docs.norish.dev, Recipe parser), not from a kguardian baseline.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: norish-obscura
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: norish
+      app.kubernetes.io/controller: obscura
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: norish
+              app.kubernetes.io/controller: norish
+      ports:
+        - port: 9222
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.168.0.0/16

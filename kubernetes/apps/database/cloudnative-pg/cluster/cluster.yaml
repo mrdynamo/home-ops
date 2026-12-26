@@ -146,6 +146,12 @@ spec:
         inRoles:
           - pg_monitor # prune-prompts job reads pg_wal size to pace itself
 
+      - name: norish
+        ensure: present
+        login: true
+        superuser: false
+        disablePassword: true
+
       - name: paperless
         ensure: present
         login: true
