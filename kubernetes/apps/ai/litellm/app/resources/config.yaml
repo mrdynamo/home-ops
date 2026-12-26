@@ -265,6 +265,39 @@ model_list:
       max_input_tokens: *2k
 
   #########################
+  # Speech-to-text        #
+  #########################
+  # One `whisper` model with two deployments: whisper.cpp on the GPU desktop
+  # first (large-v3-turbo, CUDA), and the in-cluster Speaches CPU server only
+  # after that errors, e.g. while the desktop is off. Neither server checks the
+  # key; only Speaches reads the model name.
+  - model_name: whisper
+    litellm_params:
+      model: openai/large-v3-turbo
+      api_base: os.environ/WHISPER_BASE_URL
+      api_key: none
+      order: 1
+      # Fail over quickly when the desktop is asleep: the GPU transcribes a
+      # 15-minute video in well under this.
+      timeout: 60
+    model_info: &whisper_model_info
+      litellm_provider: openai
+      mode: audio_transcription
+      input_cost_per_second: 0
+      output_cost_per_second: 0
+
+  - model_name: whisper
+    litellm_params:
+      model: openai/Systran/faster-whisper-small
+      api_base: http://speaches.ai.svc.cluster.local:8000/v1
+      api_key: none
+      order: 2
+      # Norish allows 300 s per AI request, transcription included, and the GPU
+      # attempt may already have used 60 of them.
+      timeout: 240
+    model_info: *whisper_model_info
+
+  #########################
   # Minimax API Models    #
   #########################
   - model_name: minimax-m2.7

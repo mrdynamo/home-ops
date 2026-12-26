@@ -1,0 +1,100 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app speaches
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+      ref:
+        tag: 5.4.0
+        digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/bjw-s-labs/helm-charts/\.github/workflows/chart-release-steps\.yaml@refs/heads/main$'
+  interval: 30m
+  # OpenAI-compatible speech-to-text on CPU: LiteLLM's `whisper` fallback for when
+  # the GPU server on the desktop is unreachable.
+  values:
+    controllers:
+      *app :
+        pod:
+          securityContext:
+            fsGroup: 1000
+            fsGroupChangePolicy: OnRootMismatch
+            runAsGroup: 1000
+            runAsNonRoot: true
+            runAsUser: 1000
+        initContainers:
+          # Speaches only transcribes with models already in the Hugging Face
+          # cache (404 "not installed locally" otherwise), and the cache is an
+          # emptyDir, so every start downloads the model first (~480 MB).
+          model:
+            image: &image
+              repository: ghcr.io/speaches-ai/speaches
+              tag: 0.8.3-cpu@sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8
+            command:
+              - python
+              - -c
+              - from huggingface_hub import snapshot_download; snapshot_download('Systran/faster-whisper-small')
+            env:
+              HF_HUB_DISABLE_TELEMETRY: "1"
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              readOnlyRootFilesystem: true
+        containers:
+          app:
+            image: *image
+            env:
+              ENABLE_UI: "false"
+              LOG_LEVEL: info
+              WHISPER__INFERENCE_DEVICE: cpu
+              WHISPER__COMPUTE_TYPE: int8
+              # The init container already fetched the model: never call Hugging Face at load time
+              HF_HUB_OFFLINE: "1"
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: &port 8000
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness: *probes
+            resources:
+              # Not measured yet: size from the first real transcriptions (the model
+              # loads on first use and unloads after 5 idle minutes)
+              requests:
+                cpu: 50m
+                memory: 1536Mi
+              limits:
+                memory: 1536Mi
+            securityContext: *securityContext
+    persistence:
+      # Both containers need the model cache
+      cache:
+        type: emptyDir
+        sizeLimit: 2Gi
+        globalMounts:
+          - path: /home/ubuntu/.cache
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+    service:
+      app:
+        ports:
+          http:
+            port: *port
