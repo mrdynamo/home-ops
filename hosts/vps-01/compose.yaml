@@ -67,6 +67,8 @@ services:
         target: /etc/crowdsec/acquis.d/vps.yaml
       - source: crowdsec-bot-scope
         target: /etc/crowdsec/appsec-configs/bot-challenge-scope.yaml
+      - source: crowdsec-dispatcharr-whitelist
+        target: /etc/crowdsec/parsers/s02-enrich/dispatcharr-whitelist.yaml
     volumes:
       - /srv/vps/crowdsec/config:/etc/crowdsec
       - /srv/vps/crowdsec/data:/var/lib/crowdsec/data
@@ -137,3 +139,19 @@ configs:
               req.URL.Path startsWith '/hdhr/'
             apply:
               - ExemptFromChallenge("iptv")
+  crowdsec-dispatcharr-whitelist:
+    content: |
+      # IPTV apps look up EPG programmes they cached earlier. After an EPG refresh those IDs are gone and
+      # Dispatcharr answers 404, so a single guide scroll can trip crowdsecurity/http-probing and ban a
+      # real viewer. The AppSec pre_eval exemptions above only cover the bot challenge, not the log
+      # scenarios. This drops just these 404s; all other Dispatcharr traffic still reaches every scenario.
+      # The host is matched by prefix so the domain stays out of Git.
+      name: local/dispatcharr-epg-whitelist
+      description: "IPTV apps look up expired Dispatcharr EPG programmes, which return 404"
+      whitelist:
+        reason: "dispatcharr client EPG lookups"
+        expression:
+          - >-
+            evt.Meta.target_fqdn startsWith 'dispatcharr.' &&
+            evt.Meta.http_path startsWith '/api/epg/programs/' &&
+            evt.Meta.http_status == '404'
