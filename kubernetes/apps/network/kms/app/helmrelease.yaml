@@ -28,10 +28,37 @@ spec:
               tag: 1.0.3@sha256:a138e703a037c7e81e5e40bfa10fb9a9ec85ed3549e6680d0fbeafa65656fcd3
             env: &env
               TZ: America/Chicago
-              # The image default is 259200 (180 days), the whole activation validity, so a client
-              # would only come back when its activation runs out. 7 days is Microsoft's KMS default
-              # and leaves clients ~173 days of margin if the server is ever down.
-              KMS_RENEWALINTERVAL: "10080"
+            # The image's entrypoint runs these args in place of its own command line, which has no
+            # way to set the ePID. Without -e, py-kms makes a random ePID for every request, and about
+            # 1 in 5 draws hits a KmsDataBase.xml entry it can't parse (KeyError 'ReleaseDate'). The
+            # server swallows handler exceptions (handle_error is a no-op), so the client gets no
+            # reply and reports 0xC004F074. A fixed ePID skips the generator; a fixed HWID keeps the
+            # host identity across restarts.
+            # -r: the image default is 259200 (180 days), the whole activation validity, so a client
+            # would only come back when its activation runs out. 7 days is Microsoft's KMS default
+            # and leaves clients ~173 days of margin if the server is ever down.
+            args:
+              - python3
+              - /opt/py-kms/pykms_Server.py
+              - "::"
+              - "1688"
+              - -l
+              - "1033"
+              - -a
+              - "120"
+              - -r
+              - "10080"
+              - -e
+              - 03612-00206-568-087145-03-1033-17763.0000-0692025
+              - -w
+              - 3782606BF4F845E5
+              - -s
+              - /kms/var/kms.db
+              - -V
+              - INFO
+              - -F
+              - STDOUT
+              - -y
             probes:
               liveness: &kms-probes
                 enabled: true
