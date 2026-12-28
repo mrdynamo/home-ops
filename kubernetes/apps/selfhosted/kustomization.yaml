@@ -8,4 +8,5 @@ components:
   - ../../components/common
 resources:
   - ./namespace.yaml
+  - ./idrac6/ks.yaml
   - ./norish/ks.yaml

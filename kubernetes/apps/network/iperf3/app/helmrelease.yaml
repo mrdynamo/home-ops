@@ -1,0 +1,71 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app iperf3
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+      ref:
+        tag: 5.5.2
+        digest: sha256:81aab42275a1cbb1f627d1eda582c76a9f156437868876db83bef20b6d857c70
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/bjw-s-labs/helm-charts/\.github/workflows/chart-release-steps\.yaml@refs/heads/main$'
+  values:
+    controllers:
+      *app :
+        containers:
+          app:
+            # No ghcr.io build of iperf3 is published.
+            image:
+              repository: docker.io/networkstatic/iperf3
+              tag: 3.22.1@sha256:e449b7d4aa1e06076cb7645308bee5e25f7ad430741aa3e3c1fe2c592d6ea2f6
+            args: ["-s"]
+            # No probes: iperf3 serves one test at a time, and a probe connection that never
+            # sends test parameters can hold the server busy.
+            probes:
+              liveness:
+                enabled: false
+              readiness:
+                enabled: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            # Socket buffers count against the limit; parallel streams (-P) need the headroom.
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 128Mi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        forceRename: *app
+        controller: *app
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: "192.168.30.141"
+        externalTrafficPolicy: Cluster
+        ports:
+          tcp:
+            port: 5201
+            protocol: TCP
+          udp:
+            port: 5201
+            protocol: UDP

@@ -9,5 +9,7 @@ components:
 resources:
   - ./blocky/ks.yaml
   - ./cloudflare-dns/ks.yaml
+  - ./iperf3/ks.yaml
   - ./k8s-gateway/ks.yaml
+  - ./kms/ks.yaml
   - ./unifi-dns/ks.yaml

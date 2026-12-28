@@ -7,6 +7,12 @@
         href: {{HOMEPAGE_VAR_IDRAC02_URL}}
         description: r710 iDRAC
         icon: idrac.svg
+    - iDRAC-02 Console:
+        href: https://idrac6.${INTERNAL_SECRET_DOMAIN}/
+        description: r710 iDRAC6 virtual console
+        icon: idrac.svg
+        namespace: selfhosted
+        app: idrac6
     - PowerPanel UPS:
         href: https://ppb-01.local.${SECRET_DOMAIN}/
         description: UPS management
@@ -145,9 +151,11 @@
         description: Sunshine game streaming
         icon: sunshine.svg
     - Windows KMS Server:
-        href: https://win-kms.local.${SECRET_DOMAIN}/
+        href: https://kms.${INTERNAL_SECRET_DOMAIN}/
         description: Internal Windows KMS Server
         icon: microsoft-windows.svg
+        namespace: network
+        app: kms
     - Lube Logger:
         href: https://lubelogger.${INTERNAL_SECRET_DOMAIN}/
         description: Vehicle maintenance tracker
@@ -187,24 +195,6 @@
             url: {{HOMEPAGE_VAR_UNIFI_CONSOLE_URL}}
             username: {{HOMEPAGE_VAR_UNIFI_CONSOLE_USERNAME}}
             password: {{HOMEPAGE_VAR_UNIFI_CONSOLE_PASSWORD}}
-    - PiHole-01:
-        href: https://pi-01.local.${SECRET_DOMAIN}/admin
-        description: Primary PiHole (VM)
-        icon: pi-hole.svg
-        widget:
-            type: pihole
-            url: {{HOMEPAGE_VAR_PIHOLE01_URL}}
-            # version: 6 # required if running v6 or higher, defaults to 5
-            key: {{HOMEPAGE_VAR_PIHOLE01_API_KEY}}
-    - PiHole-02:
-        href: https://pi-02.local.${SECRET_DOMAIN}/admin
-        description: Secondary PiHole (PI)
-        icon: pi-hole.svg
-        widget:
-            type: pihole
-            url: {{HOMEPAGE_VAR_PIHOLE02_URL}}
-            # version: 6 # required if running v6 or higher, defaults to 5
-            key: {{HOMEPAGE_VAR_PIHOLE02_API_KEY}}
     - CrowdSec:
         href: https://crowdsec.${INTERNAL_SECRET_DOMAIN}/
         description: Intrusion detection alerts and decisions
