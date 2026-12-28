@@ -49,13 +49,16 @@ spec:
               readiness: *probes
             # The baseimage's init runs as root, takes ownership of /config, then drops to
             # USER_ID/GROUP_ID (1000) for the app, so it can't start as non-root. KILL lets
-            # init stop the dropped processes on shutdown. Writable root: init rewrites
-            # /etc/passwd, /etc/group and /etc/shadow in place and creates /.docker-instance.
+            # init stop the dropped processes on shutdown. NET_BIND_SERVICE: the baseimage's
+            # nginx binary carries it as a file capability, and the kernel refuses to exec a
+            # binary whose file capabilities are outside the bounding set (EPERM), even though
+            # 5800 needs no privilege. Writable root: init rewrites /etc/passwd, /etc/group and
+            # /etc/shadow in place and creates /.docker-instance.
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: false
               capabilities:
-                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"]
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "NET_BIND_SERVICE", "SETGID", "SETUID"]
                 drop: ["ALL"]
             resources:
               requests:
