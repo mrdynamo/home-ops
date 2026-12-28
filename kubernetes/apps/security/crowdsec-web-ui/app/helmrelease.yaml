@@ -27,7 +27,7 @@ spec:
           app:
             image:
               repository: ghcr.io/theduffman85/crowdsec-web-ui
-              tag: 2026.12.14-rootless@sha256:94c7c0eb031bba2603baffd871ea140a08fe54e979b1e6f4a0dcfb58a640089c
+              tag: 2026.12.15-rootless@sha256:c12778d9086a17c43f429b22596f4436da0f45ddabc430dfb98366ccbb9760cb
             env:
               TZ: America/Chicago
               # The CrowdSec LAPI, as the machine crowdsec-web-ui (password from crowdsec-web-ui-secret)
