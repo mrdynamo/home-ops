@@ -21,23 +21,29 @@ spec:
   values:
     automountServiceAccountToken: true
     clusterRoleBinding:
-      clusterRoleName: cluster-admin
-      create: true
+      create: false
     config:
       inCluster: true
       inClusterContextName: "main"
       pluginsDir: /build/plugins
       enableHelm: false
       watchPlugins: false
-      unsafeUseServiceAccountToken: true
-      # Utilize authentik outpost, as native OIDC requires configuring k8s API server with OIDC.
-      # Will configure k8s OIDC in the future.
-      # https://github.com/kubernetes-sigs/headlamp/issues/  4539
-      # oidc:
-      #   externalSecret:
-      #     enabled: true
-      #     name: headlamp-secret
-      #   scopes: "openid,profile,email"
+      oidc:
+        secret:
+          create: false
+        externalSecret:
+          enabled: true
+          name: headlamp-secret
+          hasScopes: true
+    env:
+      - name: OIDC_ISSUER_URL
+        value: "https://auth.${SECRET_DOMAIN}/application/o/headlamp/"
+      - name: OIDC_SCOPES
+        value: "openid,profile,email,offline_access"
+      - name: OIDC_CALLBACK_URL
+        value: "https://headlamp.${INTERNAL_SECRET_DOMAIN}/oidc-callback"
+      - name: OIDC_USE_PKCE
+        value: "true"
     fullnameOverride: *app
     httpRoute:
       enabled: true
@@ -47,11 +53,6 @@ spec:
         - name: internal
           namespace: kube-system
           sectionName: https
-      rules:
-        - backendRefs:
-            - name: authentik-server
-              namespace: security
-              port: 80
     initContainers:
       - # Install Flux plugin
         image: ghcr.io/headlamp-k8s/headlamp-plugin-flux:v0.7.0@sha256:636c7a5ae0d4eb196c192f8f1cde06f20f1f5ebdf1863f6e57d22444d8b8360c

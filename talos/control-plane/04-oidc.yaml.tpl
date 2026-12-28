@@ -21,3 +21,14 @@ configuration:
         groups:
           claim: groups
           prefix: "oidc:"
+    - issuer:
+        url: https://auth.{{ .Data.secretDomain }}/application/o/headlamp/
+        audiences:
+          - EebLFy3J0cD705SUnLiwtuffD3ZGLEYg5MoH7T2I
+      claimMappings:
+        username:
+          claim: preferred_username
+          prefix: "oidc:"
+        groups:
+          claim: groups
+          prefix: "oidc:"
