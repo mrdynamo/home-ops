@@ -1,0 +1,27 @@
+mediaType: EPISODES
+rules:
+  - "0":
+      - firstValue: Sonarr.tags
+        action: CONTAINS
+        customValue:
+          type: text
+          value: maintainerr-rolling
+      - operator: AND
+        firstValue: Sonarr.part_of_latest_season
+        action: EQUALS
+        customValue:
+          type: boolean
+          value: "false"
+      - operator: AND
+        firstValue: Tracearr.lastViewedAt
+        action: BEFORE
+        customValue:
+          type: custom_days
+          value: "30"
+  - "1":
+      - operator: AND
+        firstValue: Sonarr.tags
+        action: NOT_CONTAINS
+        customValue:
+          type: text
+          value: maintainerr-keep

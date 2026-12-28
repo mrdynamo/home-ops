@@ -1,0 +1,39 @@
+mediaType: SEASONS
+rules:
+  - "0":
+      - firstValue: Tracearr.sw_lastWatched
+        action: BEFORE
+        customValue:
+          type: custom_days
+          value: "365"
+      - operator: OR
+        firstValue: Tracearr.sw_viewedEpisodes
+        action: SMALLER
+        customValue:
+          type: number
+          value: 1
+      - operator: AND
+        firstValue: Plex.sw_lastViewedAtThroughSeason
+        action: BEFORE
+        customValue:
+          type: custom_days
+          value: "365"
+      - operator: AND
+        firstValue: Sonarr.part_of_latest_season
+        action: EQUALS
+        customValue:
+          type: boolean
+          value: "false"
+      - operator: AND
+        firstValue: Plex.addDate
+        action: BEFORE
+        customValue:
+          type: custom_days
+          value: "180"
+  - "1":
+      - operator: AND
+        firstValue: Sonarr.tags
+        action: NOT_CONTAINS
+        customValue:
+          type: text
+          value: maintainerr-keep

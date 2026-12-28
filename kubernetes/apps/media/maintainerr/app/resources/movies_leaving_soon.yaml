@@ -13,20 +13,26 @@ rules:
           type: custom_days
           value: "90"
       - operator: AND
-        firstValue: Tautulli.viewCount
+        firstValue: Tracearr.viewCount
         action: SMALLER
         customValue:
           type: number
           value: 1
+      - operator: AND
+        firstValue: Radarr.tags
+        action: NOT_CONTAINS_PARTIAL
+        customValue:
+          type: text
+          value: kometa-universe
   - "1":
       - operator: OR
-        firstValue: Tautulli.lastViewedAt
+        firstValue: Tracearr.lastViewedAt
         action: BEFORE
         customValue:
           type: custom_days
           value: "180"
       - operator: OR
-        firstValue: Tautulli.viewCount
+        firstValue: Tracearr.viewCount
         action: SMALLER
         customValue:
           type: number
@@ -38,21 +44,59 @@ rules:
           type: custom_days
           value: "365"
       - operator: AND
-        firstValue: Seerr.isRequested
-        action: EQUALS
-        customValue:
-          type: boolean
-          value: "true"
-      - operator: AND
-        firstValue: Seerr.mediaAddedAt
+        firstValue: Plex.addDate
         action: BEFORE
         customValue:
           type: custom_days
           value: "180"
-  - "2":
       - operator: AND
         firstValue: Radarr.tags
         action: NOT_CONTAINS_PARTIAL
         customValue:
           type: text
           value: kometa-universe
+  - "2":
+      - operator: OR
+        firstValue: Tracearr.lastViewedAt
+        action: BEFORE
+        customValue:
+          type: custom_days
+          value: "730"
+      - operator: OR
+        firstValue: Tracearr.viewCount
+        action: SMALLER
+        customValue:
+          type: number
+          value: 1
+      - operator: AND
+        firstValue: Radarr.tags
+        action: CONTAINS_PARTIAL
+        customValue:
+          type: text
+          value: kometa-universe
+      - operator: AND
+        firstValue: Plex.addDate
+        action: BEFORE
+        customValue:
+          type: custom_days
+          value: "365"
+  - "3":
+      - operator: OR
+        firstValue: Plex.addDate
+        action: BEFORE
+        customValue:
+          type: date
+          value: "2018-09-18"
+      - operator: AND
+        firstValue: Plex.viewCount
+        action: SMALLER
+        customValue:
+          type: number
+          value: 1
+  - "4":
+      - operator: AND
+        firstValue: Radarr.tags
+        action: NOT_CONTAINS
+        customValue:
+          type: text
+          value: maintainerr-keep
