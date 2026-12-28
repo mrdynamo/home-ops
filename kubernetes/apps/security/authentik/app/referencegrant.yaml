@@ -1,0 +1,17 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/gateway.networking.k8s.io/referencegrant_v1.json
+# Routes for apps behind Authentik's embedded outpost (Proxy Providers in proxy mode) send
+# their traffic to authentik-server, which checks the login and forwards to the app.
+apiVersion: gateway.networking.k8s.io/v1
+kind: ReferenceGrant
+metadata:
+  name: authentik-outpost
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: selfhosted
+  to:
+    - group: ""
+      kind: Service
+      name: authentik-server
