@@ -61,9 +61,9 @@ spec:
             resources:
               requests:
                 cpu: 222m
-                memory: 441Mi
+                memory: 768Mi
               limits:
-                memory: 441Mi
+                memory: 768Mi
     defaultPodOptions:
       automountServiceAccountToken: false
       securityContext:
