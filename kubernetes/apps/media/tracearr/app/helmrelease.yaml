@@ -27,7 +27,7 @@ spec:
           app:
             image:
               repository: ghcr.io/d4rk-4lchemy/distracearr
-              tag: 3.3.3-r1@sha256:04dbce61f28e2b9469728ab51456bed72a6cd5fc2fcc7a6f83a4443b6816f1c7
+              tag: 3.5.0-r1@sha256:0ad70bb2f97fa94be4d8c4e1026283098b4515af16cdfba8b27c028183ad72a5
             env:
               TZ: America/Chicago
               PORT: &port 3000
