@@ -1,0 +1,39 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# The web UI is a signed-in root console, so only the internal gateway (and the kubelet's
+# probes) may reach it. Egress is the iDRAC only: HTTPS for the console jars and sign-in,
+# 5900 for the KVM stream. The iDRAC's address is in 1Password, so the range stays broad.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: idrac6
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: idrac6
+      app.kubernetes.io/controller: idrac6
+  ingress:
+    - fromEntities:
+        - ingress
+        - host
+      toPorts:
+        - ports:
+            - port: "5800"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toCIDR:
+        - 192.168.0.0/16
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "5900"
+              protocol: TCP

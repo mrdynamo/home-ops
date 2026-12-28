@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# iperf3 answers the LAN on 5201 and never opens a connection itself: reverse (-R) and UDP
+# tests send on the flow the client opened. The empty egress rule denies everything else.
+# Client source IPs survive the LoadBalancer (DSR), so LAN ranges match here.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: iperf3
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: iperf3
+      app.kubernetes.io/controller: iperf3
+  ingress:
+    - fromCIDR:
+        - 192.168.0.0/16
+        - 10.0.0.0/8
+      toPorts:
+        - ports:
+            - port: "5201"
+              protocol: TCP
+            - port: "5201"
+              protocol: UDP
+  egress:
+    - {}

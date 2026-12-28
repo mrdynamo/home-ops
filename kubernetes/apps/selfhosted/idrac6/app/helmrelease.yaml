@@ -1,0 +1,113 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app idrac6
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+      ref:
+        tag: 5.5.2
+        digest: sha256:81aab42275a1cbb1f627d1eda582c76a9f156437868876db83bef20b6d857c70
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: '^https://token\.actions\.githubusercontent\.com$'
+            subject: '^https://github\.com/bjw-s-labs/helm-charts/\.github/workflows/chart-release-steps\.yaml@refs/heads/main$'
+  values:
+    controllers:
+      *app :
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            # Java virtual console for the r710's iDRAC6 in a browser (noVNC). No ghcr.io build is published.
+            image:
+              repository: docker.io/domistyle/idrac6
+              tag: v1.0@sha256:93287ea08e0c843782829d8efc41668bc453c3df448b056849d0958da5789937
+            env:
+              TZ: America/Chicago
+              IDRAC_PORT: "443"
+              KEEP_APP_RUNNING: "1"
+              # The console signs in to the iDRAC by itself, so the web UI needs its own login.
+              # TLS ends at the internal gateway; only the gateway-to-pod hop is plain HTTP.
+              WEB_AUTHENTICATION: "1"
+              WEB_AUTHENTICATION_ALLOW_INSECURE: "1"
+            envFrom:
+              - secretRef:
+                  name: idrac6-secret
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: &port 5800
+                  periodSeconds: 10
+                  timeoutSeconds: 2
+                  failureThreshold: 3
+              readiness: *probes
+            # The baseimage's init runs as root, takes ownership of /config, then drops to
+            # USER_ID/GROUP_ID (1000) for the app, so it can't start as non-root. KILL lets
+            # init stop the dropped processes on shutdown.
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"]
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 50m
+                memory: 768Mi
+              limits:
+                memory: 768Mi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        forceRename: *app
+        controller: *app
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        hostnames:
+          - "{{ .Release.Name }}.${INTERNAL_SECRET_DOMAIN}"
+        parentRefs:
+          - name: internal
+            namespace: kube-system
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: *port
+    persistence:
+      # Read-only root: the baseimage writes only to /config, /tmp and /run. /app caches the
+      # console jars it downloads from the iDRAC at start; nothing here needs to survive a restart.
+      config:
+        type: emptyDir
+        globalMounts:
+          - path: /config
+      app:
+        type: emptyDir
+        globalMounts:
+          - path: /app
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+      run:
+        type: emptyDir
+        globalMounts:
+          - path: /run
