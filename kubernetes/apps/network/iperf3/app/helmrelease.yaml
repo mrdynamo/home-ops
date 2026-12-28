@@ -69,3 +69,10 @@ spec:
           udp:
             port: 5201
             protocol: UDP
+    persistence:
+      # Each test stream's buffer is a mkstemp() file in /tmp, mmapped; without a writable
+      # /tmp every test fails with "unable to create a new stream".
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
