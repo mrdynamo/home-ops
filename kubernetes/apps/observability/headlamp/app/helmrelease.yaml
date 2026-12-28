@@ -24,7 +24,7 @@ spec:
       create: false
     config:
       inCluster: true
-      inClusterContextName: "main"
+      inClusterContextName: "kubernetes"
       pluginsDir: /build/plugins
       enableHelm: false
       watchPlugins: false
