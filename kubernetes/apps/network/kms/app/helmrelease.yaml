@@ -130,3 +130,12 @@ spec:
         type: emptyDir
         globalMounts:
           - path: /kms/var
+      # py-kms's log formatter keeps state files (pykms_newlines.txt) in the temp dir while it
+      # handles each RPC; on a read-only root without /tmp the handler dies right after
+      # "RPC bind request received" and clients get 0xC004F074.
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          *app :
+            app:
+              - path: /tmp
