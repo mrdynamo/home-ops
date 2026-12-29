@@ -14,7 +14,6 @@ resources:
   - ./lubelogger/ks.yaml
   - ./mealie/ks.yaml
   - ./minecraft/ks.yaml
-  - ./open-webui/ks.yaml
   - ./paperless/ks.yaml
   - ./stirling-pdf/ks.yaml
   - ./syncthing/ks.yaml
