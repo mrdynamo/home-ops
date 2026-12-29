@@ -122,7 +122,7 @@
         href: https://open-webui.${INTERNAL_SECRET_DOMAIN}/
         description: Self-hosted AI web interface
         icon: open-webui.svg
-        namespace: default
+        namespace: ai
         app: open-webui
     - Lite LLM:
         href: https://litellm.${INTERNAL_SECRET_DOMAIN}/

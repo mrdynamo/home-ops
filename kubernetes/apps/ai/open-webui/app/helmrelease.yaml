@@ -62,23 +62,21 @@ spec:
                   timeoutSeconds: 1
                   failureThreshold: 3
               readiness: *probes
-            # securityContext:
-            #   allowPrivilegeEscalation: false
-            #   readOnlyRootFilesystem: true
-            #   capabilities: {drop: ["ALL"]}
+            # Still root with a writable root filesystem: start.sh writes /app/backend/.webui_secret_key when
+            # WEBUI_SECRET_KEY is unset, and the app copies its static files into /app/backend/open_webui/static
+            # at startup. Dropping capabilities as root also loses DAC_OVERRIDE, which the 1000-owned webui.db needs.
+            securityContext:
+              allowPrivilegeEscalation: false
             resources:
               requests:
                 cpu: 200m
                 memory: 840Mi
               limits:
                 memory: 840Mi
-    # defaultPodOptions:
-    #   securityContext:
-    #     runAsNonRoot: true
-    #     runAsUser: 1000
-    #     runAsGroup: 1000
-    #     fsGroup: 1000
-    #     fsGroupChangePolicy: OnRootMismatch
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
     service:
       app:
         ports:
