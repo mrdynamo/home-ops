@@ -81,7 +81,7 @@ spec:
           app:
             image:
               repository: docker.io/invoiceninja/invoiceninja-debian
-              tag: 5.14.1@sha256:001416aa00fda3681f0c678e6f6a6a1424a6c73b74ab1c6431a6e5ab0354c99a
+              tag: 5.14.3@sha256:6ef0020b9adc6312204e4cdc9f1ea2ad12c73a6bf95185b47fd5ae1604b23db3
             ports:
               - name: fpm
                 containerPort: 9000
