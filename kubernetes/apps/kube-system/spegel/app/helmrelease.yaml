@@ -19,8 +19,16 @@ spec:
             subject: '^https://github\.com/spegel-org/spegel/\.github/workflows/release\.yaml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
   interval: 1h
   values:
+    service:
+      registry:
+        # Talos points containerd at this port (talos/all/15-registry-mirror.yaml.tpl)
+        nodePort: 30020
     serviceMonitor:
       enabled: true
     spegel:
       containerdSock: /run/containerd/containerd.sock
+      # Still needed: Spegel checks that containerd's CRI plugin reads this path
       containerdRegistryConfigPath: /etc/cri/conf.d/hosts
+      # Talos v1.15 deletes hosts.toml files it did not write on every machine config change, so
+      # Talos writes the mirror instead (https://togithub.com/spegel-org/spegel/issues/1652)
+      containerdMirrorAdd: false
