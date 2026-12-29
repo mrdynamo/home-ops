@@ -9,7 +9,7 @@ services:
     # TEMPORARY: develop build, pinned by digest. 2026-12-09-r2 can't migrate an NPM v2.17.0 database
     # (NPMplus GitHub issue 4207, fixed in develop). Renovate's date-tag rule doesn't match "develop",
     # so switch back to the next full release (YYYY-MM-DD-rN) by hand once it ships.
-    image: ghcr.io/zoeyvid/npmplus:develop@sha256:961e0b09ee41b7d33c417126a73192e7be30055f8a49774acec080064b7e0f04
+    image: ghcr.io/zoeyvid/npmplus:develop@sha256:8d5693a481bdc9712d998464f39d1cef11d65caaf69481226ffc8387bb1c7eb1
     restart: unless-stopped
     # Host networking: 443/tcp (proxy) and 81/tcp (admin UI, https). UniFi limits 81 to the
     # admin network (1.1.3.b); the WAN forward only sends 443 from Cloudflare ranges.
