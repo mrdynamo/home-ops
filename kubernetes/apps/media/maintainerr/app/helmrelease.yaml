@@ -112,6 +112,16 @@ spec:
         existingClaim: "{{ .Release.Name }}"
         globalMounts:
           - path: /opt/data
+      # Overlay original-poster backups live on the metadata export, not in the backed-up PVC
+      metadata:
+        type: nfs
+        server: 192.168.30.51
+        path: /mnt/tank/media/metadata
+        advancedMounts:
+          maintainerr:
+            app:
+              - path: /opt/data/overlays
+                subPath: maintainerr/overlays
       ui:
         type: emptyDir
         advancedMounts:
