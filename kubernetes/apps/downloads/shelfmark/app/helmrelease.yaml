@@ -58,6 +58,10 @@ spec:
               EXT_BYPASSER_URL: http://flaresolverr.downloads.svc.cluster.local:8191
               EXT_BYPASSER_PATH: /v1
               EXT_BYPASSER_TIMEOUT: "120000"
+            # SHELFMARK_API_KEY: Calibre-Web-NextGen's "Shelfmark" book source authenticates with it as a Bearer token.
+            envFrom:
+              - secretRef:
+                  name: '{{ .Release.Name }}-secret'
             probes:
               liveness: &probes
                 enabled: true
