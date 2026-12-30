@@ -58,7 +58,11 @@ spec:
               EXT_BYPASSER_URL: http://flaresolverr.downloads.svc.cluster.local:8191
               EXT_BYPASSER_PATH: /v1
               EXT_BYPASSER_TIMEOUT: "120000"
+              # ENV values win over the settings saved in the UI; the API keys come from shelfmark-secret.
+              PROWLARR_URL: http://prowlarr.downloads.svc.cluster.local:80
+              SABNZBD_URL: http://sabnzbd.downloads.svc.cluster.local:80
             # SHELFMARK_API_KEY: Calibre-Web-NextGen's "Shelfmark" book source authenticates with it as a Bearer token.
+            # PROWLARR_API_KEY / SABNZBD_API_KEY: from the prowlarr and sabnzbd 1Password items.
             envFrom:
               - secretRef:
                   name: '{{ .Release.Name }}-secret'
