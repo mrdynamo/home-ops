@@ -27,8 +27,7 @@ Judgment calls are marked with a question mark. Apps listed as tools live inside
 
 **selfhosted**, in two moves:
 - documents: paperless with paperless-gpt, tika, gotenberg and the disabled paperless-ai, invoiceninja (finance), stirling-pdf (handles the same documents)
-- personal: atuin (shell history), syncthing (files), karakeep (bookmarks), lubelogger (vehicle records), mealie (household data)
-- your-spotify? (listening history, not very sensitive, so `default` works too)
+- personal: atuin (shell history), syncthing (files), karakeep (bookmarks), lubelogger (vehicle records), mealie (household data) (moved, see [Status](#status))
 - new, no move: norish (household data, Mealie's intended replacement) is the first app deployed into `selfhosted`, and its change creates the namespace. Its page-rendering browser (Obscura) is a second controller in the same release; the component cert mounts stay on the norish container, and a network policy limits who can reach the browser and what it can reach
 
 **Other existing namespaces**
@@ -38,6 +37,7 @@ Judgment calls are marked with a question mark. Apps listed as tools live inside
 
 **default** (whatever fits nowhere else)
 - homepage, twitchpoints
+- your-spotify (listening history, not very sensitive; decided 2026-12-29 to keep it here)
 - minecraft, later, with its move into the cluster (Agones is configured to watch `default` and `shulker-system`, so a move needs that list updated)
 
 ## Container hardening baseline (all namespaces)
@@ -60,7 +60,7 @@ These are proposals, not yet applied.
 
 - **Pod Security Admission:** label the namespace `enforce: baseline` and `warn`/`audit: restricted`. `restricted` rejects inline `nfs` volumes, so enforcing it needs NFS mounted through a PersistentVolume and PVC instead.
 - **Network policy:** a default-deny `CiliumNetworkPolicy` for ingress, then explicit allows from the internal gateway, from the same namespace and from Prometheus. Restrict egress per app once kguardian has a traffic baseline. Pod traffic leaves the node masqueraded as the node IP, so UniFi firewall rules can't tell namespaces apart. This has to be enforced in Cilium.
-- **Exposure:** per app. karakeep, norish and your-spotify are on the `external` gateway (norish took over `recipes.${SECRET_DOMAIN}` from mealie, which moved to the `internal` gateway). A namespace network policy can't separate the two gateways anyway: Envoy reaches the pods with the same Cilium `ingress` identity for both, so exposure is controlled by which gateway a route attaches to.
+- **Exposure:** per app. karakeep and norish are on the `external` gateway (norish took over `recipes.${SECRET_DOMAIN}` from mealie, which moved to the `internal` gateway). A namespace network policy can't separate the two gateways anyway: Envoy reaches the pods with the same Cilium `ingress` identity for both, so exposure is controlled by which gateway a route attaches to.
 - **Secrets:** the `onepassword` ClusterSecretStore serves every namespace. Consider a separate vault and a SecretStore that only `selfhosted` can use.
 
 ## Moving an app: checklist
@@ -109,3 +109,4 @@ What doesn't need changing: the `external` gateway's `https` listener accepts ro
 | 2026-12-23 | Plex, Emby, Tautulli, Tracearr, Kometa, Maintainerr, Seerr and Wizarr moved from `default`; ImageMaid and NeXroll split out of Plex's `tools/`. Plex and Emby artwork stays on NFS (`tank/media/metadata`), so the `artwork-sync` init containers are gone. Kometa's artwork moves there too: its original-poster backups (`kometa/overlays`, 3.1 GiB) off the PVC and its asset folders (`kometa/assets`) out of the library export. Emby's logs (about 1 GB a day) move off its PVC to the library export (`emby/logs`). PVCs resized: Plex 18Gi → 4Gi, Emby 12Gi → 3Gi, Kometa 6Gi → 512Mi, Tautulli 4Gi → 2Gi (image cache → `emptyDir`), Maintainerr and Seerr 1Gi → 256Mi, Wizarr 1Gi → 512Mi, NeXroll 1Gi → 256Mi. |
 | 2026-12-24 | truenas-cert moved from `default` to `storage`, krr to `observability`. Both CronJobs hardened (seccomp `RuntimeDefault`; krr now runs as non-root with a read-only root filesystem and a 384Mi memory limit). krr's PVC shrunk 1Gi → 256Mi. |
 | 2026-12-29 | open-webui moved from `default` to `ai`. Hardened as far as it goes while it still runs as root (seccomp `RuntimeDefault`, no privilege escalation, no service account token); non-root and a read-only root filesystem follow separately. PVC stays 3Gi (on-disk peak 58%, most of it the embedding model cache). |
+| 2026-12-30 | atuin, syncthing, karakeep, lubelogger and mealie moved from `default` to `selfhosted`. All five get `automountServiceAccountToken: false` and seccomp `RuntimeDefault`; karakeep's `capabilities` key was written `DROP` and never applied, now `drop: ["ALL"]`. syncthing keeps its LoadBalancer IP. PVCs resized: atuin, syncthing and lubelogger 1Gi → 256Mi, mealie 1Gi → 512Mi; karakeep stays 1Gi. your-spotify stays in `default`. |

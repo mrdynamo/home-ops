@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: atuin
+  name: mealie
 spec:
   interval: 1h
   chart:
@@ -20,77 +20,62 @@ spec:
             subject: '^https://github\.com/bjw-s-labs/helm-charts/\.github/workflows/chart-release-steps\.yaml@refs/heads/main$'
   values:
     controllers:
-      atuin:
+      mealie:
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
-              repository: ghcr.io/atuinsh/atuin
-              tag: 18.29.0@sha256:b489e06ee1b0273856e93ee82ff27060b62ee85f986f28b5f46f1bf237b29e93
+              repository: ghcr.io/mealie-recipes/mealie
+              tag: v3.33.0@sha256:43e341f29ce3929e90ba3492e6f72046793bb18833d81138b0b0149903882392
             env:
               TZ: America/Chicago
-              ATUIN_HOST: "0.0.0.0"
-              ATUIN_PORT: &port 80
-              ATUIN_OPEN_REGISTRATION: "true"
-              ATUIN_DB_URI: sqlite:///config/atuin.db
-              ATUIN_METRICS__ENABLE: "true"
-              ATUIN_METRICS__HOST: 0.0.0.0
-              ATUIN_METRICS__PORT: &metricsPort 8080
-              ATUIN_TLS__ENABLE: "false"
-            args: ["start"]
+              PUID: 1000
+              PGID: 1000
+              BASE_URL: "https://mealie.${INTERNAL_SECRET_DOMAIN}"
+              DEFAULT_GROUP: Home
+              SMTP_FROM_NAME: Mealie
+            envFrom:
+              - secretRef:
+                  name: "{{ .Release.Name }}-secret"
             probes:
               liveness: &probes
-                enabled: true
+                enabled: false
                 custom: true
                 spec:
                   httpGet:
-                    path: /healthz
-                    port: *port
+                    path: /docs
+                    port: &port 9000
                   initialDelaySeconds: 0
                   periodSeconds: 10
                   timeoutSeconds: 1
                   failureThreshold: 3
               readiness: *probes
-              startup:
-                enabled: true
-                spec:
-                  failureThreshold: 30
-                  periodSeconds: 10
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: {drop: ["ALL"]}
+            # 274Mi idle; a 329Mi limit got the container OOMKilled while building a backup zip
             resources:
               requests:
                 cpu: 10m
-                memory: 100Mi
+                memory: 768Mi
               limits:
-                memory: 100Mi
+                memory: 768Mi
     defaultPodOptions:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
     service:
       app:
         ports:
           http:
-            primary: true
             port: *port
-          metrics:
-            port: *metricsPort
-    serviceMonitor:
-      app:
-        serviceName: atuin
-        endpoints:
-          - port: metrics
-            scheme: http
-            path: /metrics
-            interval: 1m
-            scrapeTimeout: 10s
     route:
       app:
         hostnames:
@@ -102,3 +87,7 @@ spec:
     persistence:
       config:
         existingClaim: "{{ .Release.Name }}"
+        globalMounts:
+          - path: /app/data
+      tmp:
+        type: emptyDir

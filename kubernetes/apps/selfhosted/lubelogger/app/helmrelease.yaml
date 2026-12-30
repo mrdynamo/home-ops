@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: syncthing
+  name: lubelogger
 spec:
   interval: 1h
   chart:
@@ -20,28 +20,28 @@ spec:
             subject: '^https://github\.com/bjw-s-labs/helm-charts/\.github/workflows/chart-release-steps\.yaml@refs/heads/main$'
   values:
     controllers:
-      syncthing:
+      lubelogger:
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
-              repository: docker.io/syncthing/syncthing
-              tag: 2.2.0@sha256:49a99e4b6c1304ecd7b726a0fc04c6481a51aa47b5b1cecfb7b595f2ef4f9078
+              repository: ghcr.io/hargata/lubelogger
+              tag: v1.7.6@sha256:3cae94c009e150f2d9a60d1c9b9a7ef6eaf6bac50c73a8fd598d55d6b9210c78
             env:
               TZ: America/Chicago
-              HOSTNAME: syncthing
+              LC_ALL: en_US.UTF-8
             probes:
               liveness: &probes
                 enabled: false
                 custom: true
                 spec:
                   httpGet:
-                    path: /healthz
-                    port: &port 8384
-                  initialDelaySeconds: 0
+                    path: /health
+                    port: &port 8080
+                  initialDelaySeconds: 15
                   periodSeconds: 10
-                  timeoutSeconds: 1
+                  timeoutSeconds: 5
                   failureThreshold: 3
               readiness: *probes
             securityContext:
@@ -50,40 +50,24 @@ spec:
               capabilities: {drop: ["ALL"]}
             resources:
               requests:
-                cpu: 12m
-                memory: 100Mi
+                cpu: 21m
+                memory: 190Mi
               limits:
-                memory: 100Mi
+                memory: 190Mi
     defaultPodOptions:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
     service:
       app:
-        controller: syncthing
         ports:
           http:
             port: *port
-            primary: true
-      listen:
-        controller: syncthing
-        type: LoadBalancer
-        annotations:
-          lbipam.cilium.io/ips: "192.168.30.120"
-        externalTrafficPolicy: Cluster
-        ports:
-          listen:
-            port: 22000
-            protocol: TCP
-            targetPort: 22000
-          discovery:
-            enabled: true
-            port: 21027
-            protocol: UDP
-            targetPort: 21027
     route:
       app:
         hostnames:
@@ -92,16 +76,25 @@ spec:
           - name: internal
             namespace: kube-system
             sectionName: https
-        rules:
-          - backendRefs:
-              - identifier: app
-                port: 8384
     persistence:
       config:
         existingClaim: "{{ .Release.Name }}"
         globalMounts:
-          - path: /var/syncthing
-      syncthing:
-        type: nfs
-        server: 192.168.30.51
-        path: /mnt/tank/services/syncthing
+          - path: /App/config
+            subPath: config
+          - path: /App/data
+            subPath: data
+          - path: /App/wwwroot/translations
+            subPath: translations
+          - path: /App/wwwroot/documents
+            subPath: documents
+          - path: /App/wwwroot/images
+            subPath: images
+          - path: /App/log
+            subPath: log
+          - path: /root/.aspnet/DataProtection-Keys
+            subPath: keys
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /App/wwwroot/temp
