@@ -62,6 +62,14 @@ spec:
               EXT_BYPASSER_URL: http://flaresolverr.downloads.svc.cluster.local:8191
               EXT_BYPASSER_PATH: /v1
               EXT_BYPASSER_TIMEOUT: "120000"
+              # Hardcover shelf sync: every 6 h, each user who connected their own Hardcover account under
+              # My Account gets a pending ebook request per new "Want to Read" book (status 1). Requests only;
+              # releases are picked by hand. HARDCOVER_SYNC_TOKEN stays unset: users connect their own account, and
+              # the blank app-level token falls back to the metadata service account, which has no shelves.
+              HARDCOVER_SYNC_ENABLED: true
+              HARDCOVER_SYNC_STATUSES: "1"
+              HARDCOVER_SYNC_CONTENT_TYPE: ebook
+              AUTO_DOWNLOAD_ENABLED: false
               # ENV values win over the settings saved in the UI; the API keys come from shelfmark-secret.
               PROWLARR_URL: http://prowlarr.downloads.svc.cluster.local:80
               SABNZBD_URL: http://sabnzbd.downloads.svc.cluster.local:80
