@@ -141,17 +141,24 @@ configs:
               - ExemptFromChallenge("iptv")
   crowdsec-dispatcharr-whitelist:
     content: |
-      # IPTV apps look up EPG programmes they cached earlier. After an EPG refresh those IDs are gone and
-      # Dispatcharr answers 404, so a single guide scroll can trip crowdsecurity/http-probing and ban a
-      # real viewer. The AppSec pre_eval exemptions above only cover the bot challenge, not the log
-      # scenarios. This drops just these 404s; all other Dispatcharr traffic still reaches every scenario.
+      # IPTV apps make bursts of Dispatcharr lookups that answer 404 for normal reasons, so one screen
+      # can trip crowdsecurity/http-probing and ban a real viewer:
+      # - EPG programmes they cached earlier; after an EPG refresh those IDs are gone.
+      # - Channel logos (/api/channels/logos/<id>/cache/); Dispatcharr answers 404 when the provider's
+      #   logo URL is dead or unreachable, and a channel list asks for a whole page of logos at once.
+      # The AppSec pre_eval exemptions above only cover the bot challenge, not the log scenarios. This
+      # drops just these 404s; all other Dispatcharr traffic still reaches every scenario.
       # The host is matched by prefix so the domain stays out of Git.
       name: local/dispatcharr-epg-whitelist
-      description: "IPTV apps look up expired Dispatcharr EPG programmes, which return 404"
+      description: "IPTV apps look up expired Dispatcharr EPG programmes and dead channel logos, which return 404"
       whitelist:
-        reason: "dispatcharr client EPG lookups"
+        reason: "dispatcharr client EPG and logo lookups"
         expression:
           - >-
             evt.Meta.target_fqdn startsWith 'dispatcharr.' &&
             evt.Meta.http_path startsWith '/api/epg/programs/' &&
+            evt.Meta.http_status == '404'
+          - >-
+            evt.Meta.target_fqdn startsWith 'dispatcharr.' &&
+            evt.Meta.http_path matches '^/api/channels/logos/[0-9]+/cache/?([?].*)?$' &&
             evt.Meta.http_status == '404'
