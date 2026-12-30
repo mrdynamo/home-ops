@@ -106,6 +106,10 @@ spec:
               REDIS_SSL_KEYFILE: /var/run/secrets/dragonfly/tls.key
               ## GitHub Copilot (shared login)
               GITHUB_COPILOT_TOKEN_DIR: /var/run/secrets/github-copilot
+              ## Wake-on-LAN for the GPU desktop (resources/wake_on_lan.py)
+              # Desktop ports that warrant a wake: Ollama only. Add 8178 once
+              # whisper.cpp runs there; until then whisper falls back to Speaches.
+              WOL_PORTS: "11434"
             envFrom:
               - secretRef:
                   name: "{{ .Release.Name }}-secret"
@@ -216,6 +220,9 @@ spec:
             app:
               - path: /app/config.yaml
                 subPath: config.yaml
+                readOnly: true
+              - path: /app/wake_on_lan.py
+                subPath: wake_on_lan.py
                 readOnly: true
           prune-prompts:
             app:
