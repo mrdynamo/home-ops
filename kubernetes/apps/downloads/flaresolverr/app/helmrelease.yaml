@@ -58,8 +58,10 @@ spec:
                     port: &port 8191
                   initialDelaySeconds: 0
                   periodSeconds: 10
-                  timeoutSeconds: 1
-                  failureThreshold: 3
+                  # A Cloudflare solve keeps Chromium at ~2 cores for up to 2 min and /health answers slowly;
+                  # a 1 s timeout took the pod out of the Service and restarted it mid-solve.
+                  timeoutSeconds: 10
+                  failureThreshold: 6
               readiness: *probes
               startup:
                 enabled: true
