@@ -18,7 +18,7 @@
 | goodreads-cookie-refresher | 1 Gi  | Thursday @ 09:00             | `0 9 * * 4`   | `0 14 * * 4`     | `0 15 * * 4`     |
 | homepage                   | 1 Gi  | Thursday @ 04:00             | `0 4 * * 4`   | `0 9 * * 4`      | `0 10 * * 4`     |
 | invoiceninja               | 256Mi | Wednesday @ 12:00            | `0 12 * * 3`  | `0 17 * * 3`     | `0 18 * * 3`     |
-| invoiceninja-db            | 512Mi | Wednesday @ 12:00            | `0 12 * * 3`  | `0 17 * * 3`     | `0 18 * * 3`     |
+| invoiceninja-db            | 384Mi | Wednesday @ 12:00            | `0 12 * * 3`  | `0 17 * * 3`     | `0 18 * * 3`     |
 | karakeep                   | 1 Gi  | Friday @ 10:00               | `0 10 * * 5`  | `0 15 * * 5`     | `0 16 * * 5`     |
 | kometa                     | 512Mi | Thursday @ 05:00             | `0 5 * * 4`   | `0 10 * * 4`     | `0 11 * * 4`     |
 | konflate                   | 2 Gi  | Thursday @ 07:00             | `0 7 * * 4`   | `0 12 * * 4`     | `0 13 * * 4`     |
@@ -29,8 +29,8 @@
 | nexroll                    | 256Mi | Monday @ 07:00               | `0 7 * * 1`   | `0 12 * * 1`     | `0 13 * * 1`     |
 | open-webui                 | 3 Gi  | Thursday @ 08:00             | `0 8 * * 4`   | `0 13 * * 4`     | `0 14 * * 4`     |
 | paperless                  | 1 Gi  | Friday @ 11:00               | `0 11 * * 5`  | `0 16 * * 5`     | `0 17 * * 5`     |
-| paperless-ai               | 1 Gi  | Friday @ 11:00               | `0 11 * * 5`  | `0 16 * * 5`     | `0 17 * * 5`     |
-| paperless-gpt              | 512Mi | Friday @ 11:00               | `0 11 * * 5`  | `0 16 * * 5`     | `0 17 * * 5`     |
+| paperless-ai               | 256Mi | Friday @ 11:00               | `0 11 * * 5`  | `0 16 * * 5`     | `0 17 * * 5`     |
+| paperless-gpt              | 256Mi | Friday @ 11:00               | `0 11 * * 5`  | `0 16 * * 5`     | `0 17 * * 5`     |
 | pgadmin                    | 1 Gi  | Tuesday @ 11:00              | `0 11 * * 2`  | `0 16 * * 2`     | `0 17 * * 2`     |
 | plex                       | 4 Gi  | Monday @ 07:00               | `0 7 * * 1`   | `0 12 * * 1`     | `0 13 * * 1`     |
 | prowlarr                   | 256Mi | Thursday @ 07:00             | `0 7 * * 4`   | `0 12 * * 4`     | `0 13 * * 4`     |

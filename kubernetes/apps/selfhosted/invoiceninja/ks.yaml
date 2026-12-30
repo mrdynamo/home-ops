@@ -63,7 +63,7 @@ spec:
   postBuild:
     substitute:
       APP: *db
-      VOLSYNC_CAPACITY: 512Mi
+      VOLSYNC_CAPACITY: 384Mi
       VOLSYNC_SCHEDULE: 0 17 * * 3  # Cron in UTC (CST: -6, CST: -5)
     substituteFrom:
       - name: cluster-secrets

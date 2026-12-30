@@ -20,7 +20,7 @@ spec:
     substitute:
       APP: *app
       NAMESPACE: *namespace
-      VOLSYNC_CAPACITY: 512Mi
+      VOLSYNC_CAPACITY: 256Mi
       VOLSYNC_SCHEDULE: 0 11 * * 5  # Cron in UTC (CST: -6, CST: -5)
     substituteFrom:
       - name: cluster-secrets
