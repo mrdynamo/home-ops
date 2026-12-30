@@ -47,9 +47,13 @@ spec:
               HIDE_LOCAL_AUTH: true
               COVERS_CACHE_MAX_SIZE_MB: "500"
               # Anna's Archive shut down on 2026-12-16 (calibrain/shelfmark#1881), which was the only direct-download
-              # search source. OceanofPDF is the only other provider in v1.8.0 that searches on its own; Welib and
-              # Z-Library stay download-only until upstream ships the promised Welib parser.
+              # search source. OceanofPDF (direct download) and LibGen (its own release source) search on their own;
+              # Welib and Z-Library stay download-only until upstream ships the promised Welib parser.
               OCEANOFPDF_MIRROR_URLS: https://oceanofpdf.com
+              # LibGen searches over plain HTTP (no bypasser) and labels its results "ebook", so Calibre-Web-NextGen
+              # keeps them. Mirrors are tried in order; .bz and .li also answer but take 7-11 s.
+              LIBGEN_SEARCH_ENABLED: true
+              LIBGEN_MIRROR_URLS: https://libgen.gl,https://libgen.la,https://libgen.vg
               # OrderableListField parses its env value as JSON, not CSV.
               SOURCE_PRIORITY: '[{"id": "oceanofpdf", "enabled": true}, {"id": "welib", "enabled": true}, {"id": "zlib", "enabled": true}]'
               # The built-in bypasser cannot pass OceanofPDF's Cloudflare Turnstile, so use FlareSolverr. The solve
