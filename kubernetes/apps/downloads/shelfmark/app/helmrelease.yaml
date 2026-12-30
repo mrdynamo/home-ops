@@ -62,6 +62,8 @@ spec:
               PROWLARR_URL: http://prowlarr.downloads.svc.cluster.local:80
               SABNZBD_URL: http://sabnzbd.downloads.svc.cluster.local:80
             # SHELFMARK_API_KEY: Calibre-Web-NextGen's "Shelfmark" book source authenticates with it as a Bearer token.
+            # HARDCOVER_API_KEY: metadata-only token of a dedicated Hardcover account, shared with calibre-web-automated
+            # (1Password item "hardcover"). Per-user lists and reading status use each user's own Hardcover connection.
             # PROWLARR_API_KEY / SABNZBD_API_KEY: from the prowlarr and sabnzbd 1Password items.
             envFrom:
               - secretRef:
