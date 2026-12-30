@@ -42,8 +42,8 @@ spec:
               PAPERLESS_COOKIE_SECURE: true
               # Tika/Gotenberg Settings
               PAPERLESS_TIKA_ENABLED: 1
-              PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://paperless-gotenberg.default.svc:3000
-              PAPERLESS_TIKA_ENDPOINT: http://paperless-tika.default.svc:9998
+              PAPERLESS_TIKA_GOTENBERG_ENDPOINT: 'http://{{ .Release.Name }}-gotenberg.{{ .Release.Namespace }}.svc.cluster.local:3000'
+              PAPERLESS_TIKA_ENDPOINT: 'http://{{ .Release.Name }}-tika.{{ .Release.Namespace }}.svc.cluster.local:9998'
               # PostgreSQL Settings
               PAPERLESS_DBENGINE: postgresql
               PAPERLESS_DBHOST: pooler-rw.database.svc
@@ -116,6 +116,10 @@ spec:
                   periodSeconds: 10
                   timeoutSeconds: 5
                   failureThreshold: 60
+            # s6-overlay starts as root and drops to the paperless user (1000) itself, so the
+            # container keeps root and the default capabilities. Non-root via USERMAP is a follow-up.
+            securityContext:
+              allowPrivilegeEscalation: false
             # securityContext: &sc
             #   allowPrivilegeEscalation: false
             #   readOnlyRootFilesystem: true
@@ -140,14 +144,23 @@ spec:
                 memory: 100Mi
             env:
               DISABLE_GOOGLE_CHROME: "1"
-            # securityContext: *sc
+            # The image's USER is a name, so runAsNonRoot needs the numeric UID to verify it
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 1001
+              allowPrivilegeEscalation: false
+              capabilities: {drop: ["ALL"]}
       tika:
         containers:
           app:
             image:
               repository: docker.io/apache/tika
               tag: 3.4.0.0-full@sha256:33d96e4c936b4bc716e9ca310a2e8d93f609be55571e9f777ae247e85462306f
-            # securityContext: *sc
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 35002
+              allowPrivilegeEscalation: false
+              capabilities: {drop: ["ALL"]}
             resources:
               requests:
                 cpu: 10m
@@ -155,6 +168,7 @@ spec:
               limits:
                 memory: 293Mi
     defaultPodOptions:
+      automountServiceAccountToken: false
       hostUsers: true
       priorityClassName: home-prod
       securityContext:
@@ -163,7 +177,7 @@ spec:
         # runAsGroup: *uid
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
-        # seccompProfile: { type: "RuntimeDefault" }
+        seccompProfile: { type: "RuntimeDefault" }
     service:
       paperless:
         controller: *app

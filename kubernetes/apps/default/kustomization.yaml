@@ -8,9 +8,6 @@ components:
   - ../../components/common
 resources:
   - ./homepage/ks.yaml
-  - ./invoiceninja/ks.yaml
   - ./minecraft/ks.yaml
-  - ./paperless/ks.yaml
-  - ./stirling-pdf/ks.yaml
   - ./twitchpoints/ks.yaml
   - ./your-spotify/ks.yaml

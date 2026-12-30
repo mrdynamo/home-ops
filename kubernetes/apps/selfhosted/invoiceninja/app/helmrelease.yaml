@@ -55,11 +55,11 @@ spec:
               - /bin/sh
               - -c
               - |
-                until nc -z invoiceninja-mariadb 3306; do
+                until nc -z invoiceninja-mariadb.${NAMESPACE}.svc.cluster.local 3306; do
                   echo "waiting for mariadb"
                   sleep 2
                 done
-                until nc -z invoiceninja-dragonfly.${NAMESPACE}.svc 6379; do
+                until nc -z invoiceninja-dragonfly.${NAMESPACE}.svc.cluster.local 6379; do
                   echo "waiting for redis"
                   sleep 2
                 done
@@ -98,7 +98,7 @@ spec:
               CACHE_DRIVER: redis
               QUEUE_CONNECTION: redis
               SESSION_DRIVER: redis
-              REDIS_HOST: "{{ .Release.Name }}-dragonfly.{{ .Release.Namespace }}.svc"
+              REDIS_HOST: "{{ .Release.Name }}-dragonfly.{{ .Release.Namespace }}.svc.cluster.local"
               REDIS_PORT: "6379"
               REDIS_DB: "0"
               REDIS_CACHE_DB: "1"
@@ -109,7 +109,7 @@ spec:
                     key: password
               FILESYSTEM_DISK: debian_docker
               DB_CONNECTION: mysql
-              DB_HOST: "{{ .Release.Name }}-mariadb"
+              DB_HOST: "{{ .Release.Name }}-mariadb.{{ .Release.Namespace }}.svc.cluster.local"
               DB_PORT: "3306"
               DB_DATABASE: &database invoiceninja
               DB_USERNAME: &dbuser invoiceninja
@@ -348,6 +348,7 @@ spec:
               - path: /etc/nginx/conf.d
                 readOnly: true
     defaultPodOptions:
+      automountServiceAccountToken: false
       hostUsers: true
       securityContext:
         fsGroupChangePolicy: OnRootMismatch

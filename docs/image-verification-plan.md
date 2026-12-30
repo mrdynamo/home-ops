@@ -144,7 +144,7 @@ Hub rate limits become a problem. The litellm init container still runs
 
 | Image | File |
 |---|---|
-| `ghcr.io/mchestr/gotenberg:8.17.3` | `kubernetes/apps/default/paperless/app/helmrelease.yaml` |
+| `ghcr.io/mchestr/gotenberg:8.17.3` | `kubernetes/apps/selfhosted/paperless/app/helmrelease.yaml` |
 | `docker.io/apache/tika:3.3.3.0-full` | same |
 | `ghcr.io/deckhouse/prompp:0.8.18` | `kubernetes/apps/observability/kube-prometheus-stack/app/helmrelease.yaml` |
 | `docker.io/alpine/k8s:1.36.2` | `kubernetes/apps/storage/longhorn-pdb-pruner/resources/deployment.yaml` |

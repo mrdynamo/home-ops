@@ -21,6 +21,9 @@ spec:
   values:
     controllers:
       paperless-ai:
+        # One-time: data-only pass for the namespace move. It edits paperless documents by itself, so it
+        # must not run. Removed together with the paperless-ai Kustomization being commented out again.
+        replicas: 0
         containers:
           app:
             image:
@@ -36,13 +39,15 @@ spec:
                 memory: 1796Mi
               limits:
                 memory: 1796Mi
-    # defaultPodOptions:
-    #   securityContext:
-    #     # runAsNonRoot: true
-    #     runAsUser: 1000
-    #     runAsGroup: 1000
-    #     fsGroup: 1000
-    #     fsGroupChangePolicy: OnRootMismatch
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        # runAsNonRoot: true
+        # runAsUser: 1000
+        # runAsGroup: 1000
+        # fsGroup: 1000
+        # fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: "RuntimeDefault" }
     service:
       app:
         ports:
