@@ -12,6 +12,7 @@ configMapGenerator:
       - config.yaml=./resources/config.yaml
       - dashboard.json=./resources/dashboard.json
       - prune-prompts.sh=./resources/prune-prompts.sh
+      - wake_on_lan.py=./resources/wake_on_lan.py
 generatorOptions:
   disableNameSuffixHash: true
   annotations:
