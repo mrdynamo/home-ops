@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: mealie
+  name: syncthing
 spec:
   interval: 1h
   chart:
@@ -20,32 +20,25 @@ spec:
             subject: '^https://github\.com/bjw-s-labs/helm-charts/\.github/workflows/chart-release-steps\.yaml@refs/heads/main$'
   values:
     controllers:
-      mealie:
+      syncthing:
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
-              repository: ghcr.io/mealie-recipes/mealie
-              tag: v3.33.0@sha256:43e341f29ce3929e90ba3492e6f72046793bb18833d81138b0b0149903882392
+              repository: docker.io/syncthing/syncthing
+              tag: 2.2.0@sha256:49a99e4b6c1304ecd7b726a0fc04c6481a51aa47b5b1cecfb7b595f2ef4f9078
             env:
               TZ: America/Chicago
-              PUID: 1000
-              PGID: 1000
-              BASE_URL: "https://mealie.${INTERNAL_SECRET_DOMAIN}"
-              DEFAULT_GROUP: Home
-              SMTP_FROM_NAME: Mealie
-            envFrom:
-              - secretRef:
-                  name: "{{ .Release.Name }}-secret"
+              HOSTNAME: syncthing
             probes:
               liveness: &probes
                 enabled: false
                 custom: true
                 spec:
                   httpGet:
-                    path: /docs
-                    port: &port 9000
+                    path: /healthz
+                    port: &port 8384
                   initialDelaySeconds: 0
                   periodSeconds: 10
                   timeoutSeconds: 1
@@ -55,25 +48,44 @@ spec:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: {drop: ["ALL"]}
-            # 274Mi idle; a 329Mi limit got the container OOMKilled while building a backup zip
             resources:
               requests:
-                cpu: 10m
-                memory: 768Mi
+                cpu: 12m
+                memory: 100Mi
               limits:
-                memory: 768Mi
+                memory: 100Mi
     defaultPodOptions:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
     service:
       app:
+        controller: syncthing
         ports:
           http:
             port: *port
+            primary: true
+      listen:
+        controller: syncthing
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: "192.168.30.120"
+        externalTrafficPolicy: Cluster
+        ports:
+          listen:
+            port: 22000
+            protocol: TCP
+            targetPort: 22000
+          discovery:
+            enabled: true
+            port: 21027
+            protocol: UDP
+            targetPort: 21027
     route:
       app:
         hostnames:
@@ -82,10 +94,16 @@ spec:
           - name: internal
             namespace: kube-system
             sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 8384
     persistence:
       config:
         existingClaim: "{{ .Release.Name }}"
         globalMounts:
-          - path: /app/data
-      tmp:
-        type: emptyDir
+          - path: /var/syncthing
+      syncthing:
+        type: nfs
+        server: 192.168.30.51
+        path: /mnt/tank/services/syncthing

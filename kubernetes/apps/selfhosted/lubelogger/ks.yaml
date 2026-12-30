@@ -3,27 +3,24 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: &app syncthing
-  namespace: &namespace default
+  name: &app lubelogger
+  namespace: &namespace selfhosted
 spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
   components:
-    #- ../../../../components/defaults
-    #- ../../../../components/gatus/guarded
-    - ../../../../components/nfs-scaler
     - ../../../../components/volsync
   dependsOn:
     - name: longhorn
       namespace: storage
   interval: 1h
-  path: ./kubernetes/apps/default/syncthing/app
+  path: ./kubernetes/apps/selfhosted/lubelogger/app
   postBuild:
     substitute:
       APP: *app
-      VOLSYNC_CAPACITY: 1Gi
-      VOLSYNC_SCHEDULE: 0 17 * * 1  # Cron in UTC (CST: -6, CST: -5)
+      VOLSYNC_CAPACITY: 256Mi
+      VOLSYNC_SCHEDULE: 0 18 * * 1  # Cron in UTC (CST: -6, CST: -5)
     substituteFrom:
       - name: cluster-secrets
         kind: Secret

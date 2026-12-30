@@ -8,5 +8,10 @@ components:
   - ../../components/common
 resources:
   - ./namespace.yaml
+  - ./atuin/ks.yaml
   - ./idrac6/ks.yaml
+  - ./karakeep/ks.yaml
+  - ./lubelogger/ks.yaml
+  - ./mealie/ks.yaml
   - ./norish/ks.yaml
+  - ./syncthing/ks.yaml

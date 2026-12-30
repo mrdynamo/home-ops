@@ -7,15 +7,10 @@ components:
   - ../../components/alerts
   - ../../components/common
 resources:
-  - ./atuin/ks.yaml
   - ./homepage/ks.yaml
   - ./invoiceninja/ks.yaml
-  - ./karakeep/ks.yaml
-  - ./lubelogger/ks.yaml
-  - ./mealie/ks.yaml
   - ./minecraft/ks.yaml
   - ./paperless/ks.yaml
   - ./stirling-pdf/ks.yaml
-  - ./syncthing/ks.yaml
   - ./twitchpoints/ks.yaml
   - ./your-spotify/ks.yaml

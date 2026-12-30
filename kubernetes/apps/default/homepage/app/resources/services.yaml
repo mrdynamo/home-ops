@@ -110,7 +110,7 @@
         href: https://karakeep.${SECRET_DOMAIN}/
         description: Bookmark management
         icon: karakeep.svg
-        namespace: default # The kubernetes namespace the app resides in
+        namespace: selfhosted # The kubernetes namespace the app resides in
         app: karakeep # The name of the deployed app
     - Norish:
         href: https://recipes.${SECRET_DOMAIN}/
@@ -160,7 +160,7 @@
         href: https://lubelogger.${INTERNAL_SECRET_DOMAIN}/
         description: Vehicle maintenance tracker
         icon: lubelogger.png
-        namespace: default
+        namespace: selfhosted
         app: lubelogger
     - Invoice Ninja:
         href: https://invoice.${INTERNAL_SECRET_DOMAIN}/

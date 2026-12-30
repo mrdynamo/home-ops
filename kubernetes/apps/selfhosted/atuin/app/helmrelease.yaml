@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: lubelogger
+  name: atuin
 spec:
   interval: 1h
   chart:
@@ -20,52 +20,79 @@ spec:
             subject: '^https://github\.com/bjw-s-labs/helm-charts/\.github/workflows/chart-release-steps\.yaml@refs/heads/main$'
   values:
     controllers:
-      lubelogger:
+      atuin:
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
-              repository: ghcr.io/hargata/lubelogger
-              tag: v1.7.6@sha256:3cae94c009e150f2d9a60d1c9b9a7ef6eaf6bac50c73a8fd598d55d6b9210c78
+              repository: ghcr.io/atuinsh/atuin
+              tag: 18.29.0@sha256:b489e06ee1b0273856e93ee82ff27060b62ee85f986f28b5f46f1bf237b29e93
             env:
               TZ: America/Chicago
-              LC_ALL: en_US.UTF-8
+              ATUIN_HOST: "0.0.0.0"
+              ATUIN_PORT: &port 80
+              ATUIN_OPEN_REGISTRATION: "true"
+              ATUIN_DB_URI: sqlite:///config/atuin.db
+              ATUIN_METRICS__ENABLE: "true"
+              ATUIN_METRICS__HOST: 0.0.0.0
+              ATUIN_METRICS__PORT: &metricsPort 8080
+              ATUIN_TLS__ENABLE: "false"
+            args: ["start"]
             probes:
               liveness: &probes
-                enabled: false
+                enabled: true
                 custom: true
                 spec:
                   httpGet:
-                    path: /health
-                    port: &port 8080
-                  initialDelaySeconds: 15
+                    path: /healthz
+                    port: *port
+                  initialDelaySeconds: 0
                   periodSeconds: 10
-                  timeoutSeconds: 5
+                  timeoutSeconds: 1
                   failureThreshold: 3
               readiness: *probes
+              startup:
+                enabled: true
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 10
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: {drop: ["ALL"]}
             resources:
               requests:
-                cpu: 21m
-                memory: 190Mi
+                cpu: 10m
+                memory: 100Mi
               limits:
-                memory: 190Mi
+                memory: 100Mi
     defaultPodOptions:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
     service:
       app:
         ports:
           http:
+            primary: true
             port: *port
+          metrics:
+            port: *metricsPort
+    serviceMonitor:
+      app:
+        serviceName: atuin
+        endpoints:
+          - port: metrics
+            scheme: http
+            path: /metrics
+            interval: 1m
+            scrapeTimeout: 10s
     route:
       app:
         hostnames:
@@ -77,22 +104,3 @@ spec:
     persistence:
       config:
         existingClaim: "{{ .Release.Name }}"
-        globalMounts:
-          - path: /App/config
-            subPath: config
-          - path: /App/data
-            subPath: data
-          - path: /App/wwwroot/translations
-            subPath: translations
-          - path: /App/wwwroot/documents
-            subPath: documents
-          - path: /App/wwwroot/images
-            subPath: images
-          - path: /App/log
-            subPath: log
-          - path: /root/.aspnet/DataProtection-Keys
-            subPath: keys
-      tmp:
-        type: emptyDir
-        globalMounts:
-          - path: /App/wwwroot/temp
