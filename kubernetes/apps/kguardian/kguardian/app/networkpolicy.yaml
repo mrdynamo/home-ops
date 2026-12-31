@@ -121,3 +121,31 @@ spec:
         - ports:
             - port: "5173"
               protocol: TCP
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# The evaluator scores flows against the audit policies; only the broker calls it (EVALUATOR_URL),
+# and the kubelet's probes come from host. Ingress only: its own outbound calls are unaffected.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kguardian-evaluator
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/instance: kguardian
+      app.kubernetes.io/name: kguardian-evaluator
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/instance: kguardian
+            app.kubernetes.io/name: kguardian-broker
+      toPorts:
+        - ports:
+            - port: "8082"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8082"
+              protocol: TCP
