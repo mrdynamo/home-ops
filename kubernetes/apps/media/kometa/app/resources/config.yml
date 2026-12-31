@@ -26,14 +26,7 @@ libraries:
       - default: seasonal
         template_variables:
           sep_style: stb
-          use_independence: true
           sort_by: random
-          append_data: ## Add a custom holiday
-            veteran: Veteran's Day
-          schedule_veteran: range(11/01-11/30)
-          imdb_list_veteran: https://www.imdb.com/list/ls565595526/
-          emoji_veteran: "🪖 "
-          exclude: aapi,disabilities,black_history,lgbtq,latinx,women
           item_radarr_tag: kometa-seasonal,kometa-seasonal-<<key>>
           radarr_tag: kometa-seasonal-missing,kometa-seasonal-<<key>>-missing
           radarr_add_missing: false # Search for items missing from seasonal collection
