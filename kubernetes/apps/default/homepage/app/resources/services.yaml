@@ -338,6 +338,16 @@
             icon: https://raw.githubusercontent.com/Pharaoh-Labs/teamarr/refs/heads/main/frontend/public/logo.svg
             namespace: media
             app: teamarr
+            widget:
+              type: customapi
+              url: http://teamarr.media.svc.cluster.local:9195/api/v1/epg/analysis
+              mappings:
+                - label: CHANNELS
+                  field: channels.total
+                - label: TEAMS
+                  field: channels.team_based
+                - label: EVENTS
+                  field: programmes.events
         - Enhanced Channel Manager:
             href: https://enhanced-channel-manager.${INTERNAL_SECRET_DOMAIN}/
             description: Enhanced Channel Manager for Dispatcharr
