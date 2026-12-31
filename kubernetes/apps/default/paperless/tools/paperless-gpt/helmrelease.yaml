@@ -64,6 +64,9 @@ spec:
               # OCR Settings
               OCR_LIMIT_PAGES: 50
               OCR_PROCESS_MODE: image
+              # Default is 600 DPI: a scanned page renders to ~34 MP and a large document OOMs the pod.
+              # 300 DPI is plenty for the vision model.
+              IMAGE_MAX_RENDER_DPI: 300
               PDF_SKIP_EXISTING_OCR: false
               # Enhanced OCR Settings
               PDF_UPLOAD: true
