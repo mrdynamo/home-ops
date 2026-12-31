@@ -46,7 +46,11 @@ spec:
               LLM_MODEL: llama3.2:3b
               OCR_PROVIDER: llm
               VISION_LLM_PROVIDER: openai
-              VISION_LLM_MODEL: minicpm-v:8b
+              # minicpm-v:8b loops on the existing-text reference paperless-gpt adds to every page
+              # (it copies the table-of-contents dot leaders until the context fills).
+              VISION_LLM_MODEL: qwen2.5vl:7b
+              # A dense page is ~400–1000 tokens; the cap stops a runaway page early.
+              VISION_LLM_MAX_TOKENS: 4096
               # Document Processing Settings
               AUTO_GENERATE_TITLE: false
               AUTO_GENERATE_TAGS: false
@@ -62,7 +66,9 @@ spec:
               PDF_OCR_TAGGING: true
               FAIL_TAG: _paperless-gpt_fail_
               # OCR Settings
-              OCR_LIMIT_PAGES: 50
+              # 0 = every page. The OCR text replaces the whole document content, so a limit drops
+              # the text of every page past it from search.
+              OCR_LIMIT_PAGES: 0
               OCR_PROCESS_MODE: image
               # Default is 600 DPI: a scanned page renders to ~34 MP and a large document OOMs the pod.
               # 300 DPI is plenty for the vision model.
