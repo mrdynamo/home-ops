@@ -223,6 +223,9 @@ model_list:
     litellm_params:
       <<: *ollama_litellm_params
       model: ollama/qwen2.5vl:7b
+      # Without a repeat penalty it loops on forms that print the same block several times
+      # (paperless-gpt OCR); 1.1 stops the loop and kept prose and YAML pages at 92–100%.
+      repeat_penalty: 1.1
     model_info:
       <<: *ollama_model_info
 
