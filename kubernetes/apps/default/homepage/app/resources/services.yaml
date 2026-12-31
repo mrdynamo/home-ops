@@ -224,7 +224,7 @@
     - KGuardian:
         href: https://kguardian.${INTERNAL_SECRET_DOMAIN}/
         description: Kubernetes network security dashboard
-        icon: https://raw.githubusercontent.com/kguardian-dev/kguardian/refs/heads/main/frontend/public/favicon.svg
+        icon: https://raw.githubusercontent.com/kguardian-dev/kguardian/refs/heads/main/docs/favicon.svg
         namespace: kguardian
         app: kguardian
 
