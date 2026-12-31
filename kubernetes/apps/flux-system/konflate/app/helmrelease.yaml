@@ -44,8 +44,12 @@ spec:
     persistence:
       enabled: true
       existingClaim: "{{ .Release.Name }}"
+    # A PR that adds or removes a Kustomization re-renders the whole cluster (both snapshots), which peaks
+    # at about 1 GB. The limit sets GOMEMLIMIT (90%), so at 1Gi those renders spent their time in GC and
+    # hit the 10-minute deadline.
     resources:
       requests:
         cpu: 50m
+        memory: 512Mi
       limits:
-        memory: 1Gi
+        memory: 2Gi
