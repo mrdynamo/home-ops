@@ -6,15 +6,6 @@ kind: Kustomization
 # wired in from the parent Kustomization (../ks.yaml) with APP=invoiceninja-db.
 # It owns the "invoiceninja-db" claim and its backup/restore.
 resources: []
-# One-time: the kopia snapshots were written as invoiceninja-db@default, so the restore in the new namespace has to read
-# that identity. Remove this patch once the first backup from the selfhosted namespace has completed.
-patches:
-  - target:
-      kind: ReplicationDestination
-    patch: |-
-      - op: add
-        path: /spec/kopia/sourceIdentity/sourceNamespace
-        value: default
 generatorOptions:
   disableNameSuffixHash: true
   annotations:

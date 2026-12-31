@@ -21,9 +21,6 @@ spec:
   values:
     controllers:
       paperless-ai:
-        # One-time: data-only pass for the namespace move. It edits paperless documents by itself, so it
-        # must not run. Removed together with the paperless-ai Kustomization being commented out again.
-        replicas: 0
         containers:
           app:
             image:
