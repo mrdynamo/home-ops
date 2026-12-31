@@ -46,6 +46,12 @@ spec:
         limits:
           cpu: 500m
           memory: 128Mi
+    # The UI server refuses other Host headers (DNS-rebinding guard for its /api proxy, which
+    # holds the broker read token). The chart adds the frontend Service's own names, which
+    # covers the Host that Authentik's outpost forwards.
+    frontend:
+      allowedHosts:
+        - "kguardian.${INTERNAL_SECRET_DOMAIN}"
     llmBridge:
       replicaCount: 1
       resources:

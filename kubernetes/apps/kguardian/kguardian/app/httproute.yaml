@@ -11,8 +11,12 @@ spec:
     - name: internal
       namespace: kube-system
       sectionName: https
+  # The UI has no login of its own and its /api proxy holds the broker read token, so the
+  # route goes to Authentik's embedded outpost (a Proxy Provider in proxy mode), which checks
+  # the login and forwards to kguardian-frontend. Cross-namespace backend: ReferenceGrant in
+  # security/authentik.
   rules:
     - backendRefs:
-        - name: kguardian-frontend
-          namespace: kguardian
-          port: 5173
+        - name: authentik-server
+          namespace: security
+          port: 80

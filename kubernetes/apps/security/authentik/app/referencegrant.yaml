@@ -11,6 +11,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: selfhosted
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: kguardian
   to:
     - group: ""
       kind: Service
