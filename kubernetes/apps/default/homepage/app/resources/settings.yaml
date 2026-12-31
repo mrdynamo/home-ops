@@ -1,5 +1,8 @@
 title: DynamicLab Dashboard
 headerStyle: boxedWidgets
+# The footer still shows the running version; Renovate handles updates, so homepage does not need to call
+# api.github.com for new releases (and its network policy has no internet egress).
+disableUpdateCheck: true
 quicklaunch:
   searchDescriptions: true
   hideInternetSearch: true
