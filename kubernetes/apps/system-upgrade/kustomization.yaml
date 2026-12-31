@@ -5,6 +5,6 @@ namespace: system-upgrade
 components:
   - ../../components/alerts
   - ../../components/common
-  - ../../components/namespace
 resources:
+  - ./namespace.yaml
   - ./tuppr/ks.yaml

@@ -5,3 +5,8 @@ metadata:
   name: _
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    # Pod Security: report what restricted would reject (API warnings and audit annotations).
+    # Nothing is enforced yet; enforcement is set per namespace once the warnings are reviewed.
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

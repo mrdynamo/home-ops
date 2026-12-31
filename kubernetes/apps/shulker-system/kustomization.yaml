@@ -6,7 +6,7 @@ namespace: shulker-system
 components:
   - ../../components/alerts
   - ../../components/common
-  - ../../components/namespace
 resources:
+  - ./namespace.yaml
   - ./agones/ks.yaml
   - ./shulker/ks.yaml
