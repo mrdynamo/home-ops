@@ -90,3 +90,34 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# The frontend has no login and its /api proxy holds the broker read token, so only Authentik's
+# server pods (the embedded outpost that checks the login, see httproute.yaml) and the kubelet's
+# probes may reach it. That closes the gateway's direct path, so the login can't be bypassed.
+# Ingress only: the frontend calls the broker, llm-bridge and DNS.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kguardian-frontend
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/instance: kguardian
+      app.kubernetes.io/name: kguardian-frontend
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: security
+            app.kubernetes.io/name: authentik
+            app.kubernetes.io/component: server
+      toPorts:
+        - ports:
+            - port: "5173"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "5173"
+              protocol: TCP
