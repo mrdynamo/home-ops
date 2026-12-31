@@ -21,3 +21,38 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# The broker is the API in front of the database. Its clients: the frontend's /api proxy, llm-bridge's
+# MCP tools, and the controllers. The controllers run on the host network, so they arrive as host or
+# remote-node (on control-plane nodes the identity also carries kube-apiserver, which the remote-node
+# entity still matches); the kubelet's probes come from host. Nothing scrapes it. Broker auth stays on
+# as the second layer. Ingress only: the broker calls the evaluator, the database and DNS.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kguardian-broker
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/instance: kguardian
+      app.kubernetes.io/name: kguardian-broker
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/instance: kguardian
+            app.kubernetes.io/name: kguardian-frontend
+        - matchLabels:
+            app.kubernetes.io/instance: kguardian
+            app.kubernetes.io/name: kguardian-llm-bridge
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
