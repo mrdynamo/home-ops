@@ -46,11 +46,14 @@ spec:
       # 1.17 put pod-network DaemonSet pod IPs on an eBPF ignore list and never
       # removed them, so a later pod given one of those IPs recorded nothing.
       ignoreDaemonSet: false
+      # CPU limit on purpose, unlike the rest of the repo: controller pods have
+      # pegged a node's CPU before. Normal peak is ~30m (5-min average).
       resources:
         requests:
           cpu: 50m
           memory: 160Mi
         limits:
+          cpu: 500m
           memory: 160Mi
     # The UI server refuses other Host headers (DNS-rebinding guard for its /api proxy, which
     # holds the broker read token). The chart adds the frontend Service's own names, which
