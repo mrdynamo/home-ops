@@ -27,7 +27,7 @@ spec:
           app:
             image:
               repository: ghcr.io/home-operations/emby
-              tag: 4.10.3.0@sha256:1f68d3057d552d653776404f5c89ca87587cded8b869c33e8f07b711f83fe19c
+              tag: 4.10.3.0@sha256:495b218cd125a5503af8754069b55d56df6474ba7749dc5980f2beeb512ffde5
             env:
               TZ: America/Chicago
               DOTNET_SYSTEM_IO_DISABLEFILELOCKING: "true"
