@@ -4,7 +4,7 @@ set -euo pipefail
 # Runs GenerateASNs.py in an isolated, temporary virtualenv so it doesn't
 # modify or rely on the repo's or system's persistent python environments.
 
-RES_DIR="kubernetes/apps/default/paperless/app/resources"
+RES_DIR="kubernetes/apps/selfhosted/paperless/app/resources"
 SCRIPT="$RES_DIR/GenerateASNs.py"
 
 if [ ! -f "$SCRIPT" ]; then

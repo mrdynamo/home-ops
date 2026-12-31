@@ -37,7 +37,7 @@ spec:
               - /app/paperless-gpt
             env:
               TZ: America/Chicago
-              PAPERLESS_BASE_URL: http://paperless.default.svc.cluster.local:8000
+              PAPERLESS_BASE_URL: http://paperless.selfhosted.svc.cluster.local:8000
               PAPERLESS_INSECURE_SKIP_VERIFY: true
               # LLM Configuration
               OPENAI_BASE_URL: http://litellm.ai.svc.cluster.local:4000
@@ -87,12 +87,14 @@ spec:
                 cpu: 1500m
                 memory: 1372Mi
     defaultPodOptions:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: "RuntimeDefault" }
     service:
       app:
         ports:

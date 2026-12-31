@@ -72,18 +72,24 @@ spec:
                 spec:
                   failureThreshold: 90
                   periodSeconds: 5
+            # The init script starts as root and drops to UID 1000 for the Java process itself,
+            # so the container keeps root and the default capabilities. Non-root is a follow-up.
+            securityContext:
+              allowPrivilegeEscalation: false
     #         securityContext:
     #           allowPrivilegeEscalation: false
     #           readOnlyRootFilesystem: true
     #           capabilities:
     #             drop: ["ALL"]
-    # defaultPodOptions:
-    #   securityContext:
-    #     runAsNonRoot: true
-    #     runAsUser: 1000
-    #     runAsGroup: 1000
-    #     fsGroup: 1000
-    #     fsGroupChangePolicy: OnRootMismatch
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        # runAsNonRoot: true
+        # runAsUser: 1000
+        # runAsGroup: 1000
+        # fsGroup: 1000
+        # fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: "RuntimeDefault" }
     service:
       app:
         ports:

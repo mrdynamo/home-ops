@@ -10,8 +10,15 @@ resources:
   - ./namespace.yaml
   - ./atuin/ks.yaml
   - ./idrac6/ks.yaml
+  - ./invoiceninja/ks.yaml
   - ./karakeep/ks.yaml
   - ./lubelogger/ks.yaml
   - ./mealie/ks.yaml
   - ./norish/ks.yaml
+  - ./paperless/ks.yaml
+  # One-time: paperless-ai is disabled. Enabled for the namespace move only (replicas 0) so its data is restored
+  # from paperless-ai@default and backed up from selfhosted; comment it out again afterwards.
+  - ./paperless-ai/ks.yaml
+  - ./paperless-gpt/ks.yaml
+  - ./stirling-pdf/ks.yaml
   - ./syncthing/ks.yaml
