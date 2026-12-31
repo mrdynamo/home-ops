@@ -1,0 +1,44 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/kguardian.dev/auditnetworkpolicy_v1alpha1.json
+# Audit only: kguardian reports what this policy would deny, and nothing is enforced. Ingress only, so egress
+# (Plex, notification agents, update checks) stays out of scope for this pilot.
+# Baseline: kguardian traffic for the tautulli pod, cross-checked against the homepage, kometa, maintainerr and
+# seerr configs. The internal gateway shows as WouldDeny here (no entities in audit policies); it becomes a
+# fromEntities ingress rule in the CiliumNetworkPolicy. Probes are disabled, so there is no kubelet traffic.
+apiVersion: kguardian.dev/v1alpha1
+kind: AuditNetworkPolicy
+metadata:
+  name: tautulli
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: tautulli
+      app.kubernetes.io/controller: tautulli
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        # Kometa CronJob runs (Tautulli-backed collections)
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: kometa
+              app.kubernetes.io/controller: kometa
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: maintainerr
+              app.kubernetes.io/controller: maintainerr
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: seerr
+              app.kubernetes.io/controller: seerr
+        # Dashboard widget
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: homepage
+              app.kubernetes.io/controller: homepage
+      ports:
+        - port: 80
+          protocol: TCP
