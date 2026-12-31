@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# The database holds every flow and syscall kguardian has recorded, and only the broker talks to it
+# (DATABASE_URL). Its probes are exec probes, so no host rule is needed. Ingress only: the pod
+# makes no outbound connections, and egress stays unrestricted.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kguardian-db
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/instance: kguardian
+      app.kubernetes.io/name: kguardian-db
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/instance: kguardian
+            app.kubernetes.io/name: kguardian-broker
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
