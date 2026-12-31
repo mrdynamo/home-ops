@@ -10,13 +10,16 @@ spec:
     spec:
       url: oci://ghcr.io/kguardian-dev/charts/kguardian
       ref:
-        tag: 1.29.2
-        digest: sha256:3ef0cc312d4dc809d343e05156ec15ffad66e70d769bba2d9f59beb1d6c6e97e
+        tag: 1.30.0
+        digest: sha256:78e7676db3d2f45ac5e487de4c823b7f6a597364d918d148f3422a17f6a9de06
+      # From 1.30.0 the chart is built and signed in the private
+      # kguardian-dev/kguardian-core repo; `-core` is optional so older tags
+      # still verify (upstream docs/verifying-releases.mdx).
       verify:
         provider: cosign
         matchOIDCIdentity:
           - issuer: '^https://token\.actions\.githubusercontent\.com$'
-            subject: '^https://github\.com/kguardian-dev/kguardian/\.github/workflows/charts-release\.yaml@refs/tags/chart/v[0-9]+\.[0-9]+\.[0-9]+$'
+            subject: '^https://github\.com/kguardian-dev/kguardian(-core)?/\.github/workflows/charts-release\.yaml@refs/tags/chart/v[0-9]+\.[0-9]+\.[0-9]+$'
   interval: 30m
   values:
     # MCP endpoint at /mcp on llm-bridge, consumed by LiteLLM's MCP gateway
@@ -39,13 +42,16 @@ spec:
     controller:
       excludedNamespaces:
         - *app
+      # Pinned off (the chart default from 1.30): with it on, controllers up to
+      # 1.17 put pod-network DaemonSet pod IPs on an eBPF ignore list and never
+      # removed them, so a later pod given one of those IPs recorded nothing.
+      ignoreDaemonSet: false
       resources:
         requests:
           cpu: 50m
-          memory: 32Mi
+          memory: 160Mi
         limits:
-          cpu: 500m
-          memory: 128Mi
+          memory: 160Mi
     # The UI server refuses other Host headers (DNS-rebinding guard for its /api proxy, which
     # holds the broker read token). The chart adds the frontend Service's own names, which
     # covers the Host that Authentik's outpost forwards.
