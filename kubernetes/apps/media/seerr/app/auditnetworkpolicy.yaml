@@ -1,0 +1,39 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/kguardian.dev/auditnetworkpolicy_v1alpha1.json
+# Audit only: kguardian reports what this policy would deny, and nothing is enforced. Ingress only, so egress
+# (Plex, Radarr, Sonarr, Tautulli, metadata providers, SMTP) stays out of scope for this pilot.
+# Baseline: kguardian traffic for the seerr pod, cross-checked against the homepage, maintainerr and tracearr
+# configs. The external gateway and kubelet probes show as WouldDeny here (no entities in audit policies); they
+# become fromEntities ingress and host rules in the CiliumNetworkPolicy.
+apiVersion: kguardian.dev/v1alpha1
+kind: AuditNetworkPolicy
+metadata:
+  name: seerr
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: seerr
+      app.kubernetes.io/controller: seerr
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: maintainerr
+              app.kubernetes.io/controller: maintainerr
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: tracearr
+              app.kubernetes.io/controller: tracearr
+        # Dashboard widget
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: homepage
+              app.kubernetes.io/controller: homepage
+      ports:
+        - port: 80
+          protocol: TCP
