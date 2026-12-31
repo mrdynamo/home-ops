@@ -1,0 +1,177 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas-eov.pages.dev/kguardian.dev/auditnetworkpolicy_v1alpha1.json
+# Audit only: kguardian reports what this policy would deny, and nothing is enforced. Ingress and egress.
+# Baseline: kguardian traffic for the homepage pod, cross-checked against the widget URLs in
+# resources/services.yaml and resources/settings.yaml. Ingress allows nothing: the only client is the internal
+# gateway, which shows as WouldDeny here (no entities in audit policies) and becomes a fromEntities rule in the
+# CiliumNetworkPolicy. The same goes for egress to the Kubernetes API (cluster mode and the kubernetes widget):
+# expect WouldDeny, enforce as the kube-apiserver entity.
+apiVersion: kguardian.dev/v1alpha1
+kind: AuditNetworkPolicy
+metadata:
+  name: homepage
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: homepage
+      app.kubernetes.io/controller: homepage
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # Widgets on port 80: Bazarr, Prowlarr, Radarr, SABnzbd, Sonarr
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: downloads
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: bazarr
+              app.kubernetes.io/controller: bazarr
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: downloads
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prowlarr
+              app.kubernetes.io/controller: prowlarr
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: downloads
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: radarr
+              app.kubernetes.io/controller: radarr
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: downloads
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: sabnzbd
+              app.kubernetes.io/controller: sabnzbd
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: downloads
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: sonarr
+              app.kubernetes.io/controller: sonarr
+      ports:
+        - port: 80
+          protocol: TCP
+    # Widgets on port 80: Maintainerr, Seerr, Tautulli
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: maintainerr
+              app.kubernetes.io/controller: maintainerr
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: seerr
+              app.kubernetes.io/controller: seerr
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: tautulli
+              app.kubernetes.io/controller: tautulli
+      ports:
+        - port: 80
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: tracearr
+              app.kubernetes.io/controller: tracearr
+      ports:
+        - port: 3000
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: dispatcharr
+              app.kubernetes.io/controller: dispatcharr
+      ports:
+        - port: 9191
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: teamarr
+              app.kubernetes.io/controller: teamarr
+      ports:
+        - port: 9195
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: gatus
+              app.kubernetes.io/controller: gatus
+      ports:
+        - port: 80
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              operator.prometheus.io/name: kube-prometheus-stack
+      ports:
+        - port: 9090
+          protocol: TCP
+    # Longhorn widget (longhorn-frontend Service, container port 8000)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: storage
+          podSelector:
+            matchLabels:
+              app: longhorn-ui
+      ports:
+        - port: 8000
+          protocol: TCP
+    # LAN widgets outside the cluster (TrueNAS, UniFi, Portainer, Minecraft). The private range stands in for
+    # the hosts so none are named in this repo; the enforced policy can narrow it.
+    - to:
+        - ipBlock:
+            cidr: 192.168.0.0/16
+      ports:
+        - port: 443
+          protocol: TCP
+        - port: 9443
+          protocol: TCP
+        - port: 25569
+          protocol: TCP
