@@ -333,3 +333,7 @@ tautulli:
 tmdb:
   apikey: <<TMDB_API_KEY>>
   language: en
+
+mdblist:
+  apikey: <<MDBLIST_API_KEY>>
+  cache_expiration: 60
