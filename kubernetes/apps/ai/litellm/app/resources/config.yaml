@@ -222,7 +222,9 @@ model_list:
   - model_name: qwen2.5vl:7b
     litellm_params:
       <<: *ollama_litellm_params
-      model: ollama/qwen2.5vl:7b
+      # ollama_chat: the ollama/ provider flattens the messages into "### User:" text for
+      # /api/generate, and the model then copies the OCR prompt into its transcription.
+      model: ollama_chat/qwen2.5vl:7b
       # Without a repeat penalty it loops on forms that print the same block several times
       # (paperless-gpt OCR); 1.1 stops the loop and kept prose and YAML pages at 92–100%.
       repeat_penalty: 1.1
