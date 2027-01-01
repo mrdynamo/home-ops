@@ -26,7 +26,7 @@ spec:
             # No ghcr.io build of iperf3 is published.
             image:
               repository: docker.io/networkstatic/iperf3
-              tag: 3.22.1@sha256:e449b7d4aa1e06076cb7645308bee5e25f7ad430741aa3e3c1fe2c592d6ea2f6
+              tag: 3.22.1@sha256:3219790eb600692ec3291b6e93b9edf5b34403685585a103c33150643c5e9298
             args: ["-s"]
             # No probes: iperf3 serves one test at a time, and a probe connection that never
             # sends test parameters can hold the server busy.
