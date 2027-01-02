@@ -25,7 +25,7 @@ spec:
           app:
             image:
               repository: ghcr.io/jstevenscl/classic4kast-video
-              tag: v0.1.01@sha256:b16c78e061c9fa6703985b20baa8856f6e6c442041f106ab30c0a6ff7fc01c3e
+              tag: v0.1.02@sha256:e61cdbb8b9e185d63959f01d26726d172f6e437885e255e7c61e615b3ca4dd95
             env:
               TZ: America/Chicago
               XDG_CONFIG_HOME: /tmp
